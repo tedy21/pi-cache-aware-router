@@ -9,7 +9,8 @@ A Pi extension that chooses, call by call and sub-task by sub-task, which model 
 | Component | Version | Status |
 |---|---|---|
 | Pi | `@earendil-works/pi-coding-agent@1.8.0` | container image `pi-router-dev:1.8.0` (`docker/Dockerfile`) |
-| Harbor | `harbor==0.28.0`, built-in `pi` agent adapter | chosen; not installed yet |
+| Harbor | `harbor==0.28.0`, built-in `pi` agent adapter | installed (`uv tool install harbor==0.28.0`); pipeline proven with the oracle agent, see `docs/experiments/` |
+| SWE-rebench | `swe-rebench/swe-rebench-leaderboard@sha256:ebe7444e…` | one task passed with the oracle agent (2026-12-08) |
 | Node.js | 22.x (Pi requires ≥ 22.19.0) | |
 
 ## Install and run

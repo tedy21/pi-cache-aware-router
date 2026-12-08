@@ -1,0 +1,11 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+docs/
+week1/
+runs/
+traces/
+interim/world/
+# Hand-edited documents (plan, submission docs) keep their own layout.
+*.md

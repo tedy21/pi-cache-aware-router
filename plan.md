@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 0/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 1/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -30,7 +30,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 
 ### Interim path (due Wed 12-09 20:00 UTC) — details §9 Day 1–2
 - [ ] T01 Provider pool + budget decided (≥2 providers, expensive ≥3× cheap, prices cited) ⛔ [user decision]
-- [ ] T02 `git init`, `.gitignore`, README stub, KNOWN_GAPS.md stub, first commit
+- [x] T02 `git init`, `.gitignore`, README stub, KNOWN_GAPS.md stub, first commit → commit `7ef545a`; tree clean; `.env`, `docs/brief/`, `week1/` verified ignored
 - [ ] T03 TS strict scaffold + vitest + eslint/prettier; `npm run check` green
 - [ ] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0
 - [ ] T05 One real Pi call per provider in the container; usage has cache fields ⛔ [T01]
@@ -351,5 +351,6 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (d)**: T02 done: repo on `main`, first commit `7ef545a`. Found the user-added `week1/` PDF copies and git-ignored them (not deleted). KNOWN_GAPS G-001..G-004 opened.
 - **12-08 (c)**: Added the Master Checklist as the single done/not-done tracker; Status columns removed from the tables.
 - **12-08 (b)**: Brief, Interim and Final PDFs read; plan rebuilt around R1–R9, D1–D10, I1–I5, the rubric and the gates. New risk: 15 GB free disk. **Next:** T01 (user decision) → T02–T04 → T06 → T07.

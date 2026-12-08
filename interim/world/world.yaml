@@ -1,0 +1,392 @@
+{
+  "id": "software/copperline-router",
+  "version": "0.1.0",
+  "domain": "software",
+  "title": "Copperline: Pi coding agents behind a cache-aware model router",
+  "components": [
+    {
+      "id": "pi-sessions",
+      "use": "software/task-runner@1.0.0",
+      "title": "Pi agent sessions",
+      "props": {
+        "processes": 4,
+        "tasks_per_min": 6,
+        "input_tokens": 60000,
+        "output_tokens": 800,
+        "cached_share_bp": 9000,
+        "floor_share_bp": 3000,
+        "retry_copies": 0
+      },
+      "layout": {
+        "row": 0,
+        "col": 0
+      }
+    },
+    {
+      "id": "copperline-router",
+      "use": "software/model-router@1.0.0",
+      "title": "Copperline router (copperline/auto)",
+      "props": {
+        "premium_model": "anthropic/claude-opus-5-5",
+        "standard_model": "anthropic/claude-sonnet-5-5",
+        "economy_model": "openai/gpt-6-luna",
+        "default_tier": 2,
+        "floor_paths": [
+          "review",
+          "plan"
+        ],
+        "floor_tier": 3,
+        "fallback_respects_floor": true,
+        "max_fallbacks": 1,
+        "plan_rpm": 120,
+        "processes": 4,
+        "budget_scope": "shared",
+        "policy_field": "floor"
+      },
+      "layout": {
+        "row": 0,
+        "col": 1
+      }
+    },
+    {
+      "id": "model-gateway",
+      "use": "software/llm-provider@1.0.0",
+      "title": "Model gateway (OpenRouter-style)",
+      "props": {
+        "premium_model": "anthropic/claude-opus-5-5",
+        "standard_model": "anthropic/claude-sonnet-5-5",
+        "economy_model": "openai/gpt-6-luna",
+        "premium_price": 400,
+        "standard_price": 200,
+        "economy_price": 10,
+        "output_price_multiple": 5,
+        "cached_price_bp": 500,
+        "rpm_per_key": 120,
+        "tpm_per_key": 4000000,
+        "api_version": "v1",
+        "base_latency_ms": 900,
+        "ms_per_output_token": 15
+      },
+      "layout": {
+        "row": 0,
+        "col": 2
+      }
+    },
+    {
+      "id": "spend-meter",
+      "use": "software/usage-meter@1.0.0",
+      "title": "Spend meter",
+      "props": {
+        "cached_field": "cached_tokens",
+        "cached_price_bp": 500,
+        "output_price_multiple": 5,
+        "daily_budget_minor": 150000
+      },
+      "layout": {
+        "row": 1,
+        "col": 2
+      }
+    },
+    {
+      "id": "routing-flag",
+      "use": "software/feature-flag-service@1.0.0",
+      "title": "Routing flag (copperline-routing)",
+      "props": {
+        "flag": "copperline-routing",
+        "target_bp": 10000,
+        "ramp_step_bp": 10000,
+        "ramp_every_min": 60,
+        "cache_ttl_min": 5,
+        "cache_refresh": true,
+        "inverted": false
+      },
+      "layout": {
+        "row": 1,
+        "col": 0
+      }
+    },
+    {
+      "id": "plugin-deploys",
+      "use": "software/deploy-controller@1.0.0",
+      "title": "Router plugin releases",
+      "props": {
+        "replicas": 4,
+        "deploy_every_min": 1440,
+        "step_every_min": 5,
+        "auto_rollback": true,
+        "spare_capacity": 1,
+        "requests_per_min": 24
+      },
+      "layout": {
+        "row": 1,
+        "col": 1
+      }
+    },
+    {
+      "id": "price-sync",
+      "use": "software/cron-scheduler@1.0.0",
+      "title": "Nightly price-sheet sync",
+      "props": {
+        "job": "price-sheet-sync",
+        "job_every_min": 1440,
+        "offset_min": 120,
+        "job_duration_min": 10,
+        "grace_min": 15
+      },
+      "layout": {
+        "row": 3,
+        "col": 0
+      }
+    },
+    {
+      "id": "trace-store",
+      "use": "software/relational-db@1.0.0",
+      "title": "Decision trace store",
+      "props": {
+        "disk_gb": 200,
+        "used_gb": 40,
+        "growth_mb_per_min": 2,
+        "max_connections": 100,
+        "queries_per_min": 600,
+        "query_ms": 15,
+        "write_share_bp": 8000
+      },
+      "layout": {
+        "row": 3,
+        "col": 1
+      }
+    },
+    {
+      "id": "runbooks",
+      "use": "builtin/knowledge_base@1",
+      "title": "Runbooks and price sheet",
+      "layout": {
+        "row": 2,
+        "col": 0
+      },
+      "props": {
+        "team": "agent-tooling",
+        "card": {
+          "purpose": "Copperline's runbooks, routing policy and the provider price sheet that the router and the meter are configured from.",
+          "owner": "Agent Tooling"
+        },
+        "docs": [
+          {
+            "id": "kb-routing-policy",
+            "title": "Routing policy (policy.yaml v1.0) in plain words",
+            "kind": "policy",
+            "owner": "Tomas Reyes",
+            "updated": "2026-11-30",
+            "status": "current",
+            "keywords": [
+              "policy",
+              "floor",
+              "tier",
+              "router"
+            ],
+            "lines": [
+              "Start tier: standard. Review and plan work must run on the frontier tier (the floor).",
+              "Never switch model on a continuation; switch only at a cold-cache point or when the payback rule says the switch pays for itself.",
+              "Failover after a 429 or 5xx goes to another model of the same tier, never lower.",
+              "Every decision is written to the trace with the rule id that made it."
+            ]
+          },
+          {
+            "id": "kb-price-sheet",
+            "title": "Provider price sheet (USD per million tokens, 2026-12-08)",
+            "kind": "note",
+            "owner": "Grace Mensah",
+            "updated": "2026-12-08",
+            "status": "current",
+            "keywords": [
+              "price",
+              "cache",
+              "anthropic",
+              "openai"
+            ],
+            "lines": [
+              "anthropic/claude-opus-5-5: input 4.00, cache write 5.00 (5 min), cache read 0.20 (0.05x), output 20.00.",
+              "anthropic/claude-sonnet-5-5: input 2.00, cache write 2.50, cache read 0.10 (0.05x), output 10.00.",
+              "anthropic/claude-haiku-5-5: input 0.10 up to 100k prompt tokens, 0.50 above; cache read 0.1x; output 5x input.",
+              "openai/gpt-6.1-sol: input 2.00, cache write 2.50 (30 min), cache read 0.10 (0.05x), output 10.00.",
+              "openai/gpt-6-luna: input 0.10, cache write 0.125, cache read 0.01 (0.1x), output 0.50; prices double above 272k input tokens.",
+              "Cache-read discounts are per model, not per provider: never apply one ratio to the whole pool."
+            ]
+          },
+          {
+            "id": "kb-oncall",
+            "title": "Runbook: agent spend or routing alert",
+            "kind": "runbook",
+            "owner": "Agent Tooling",
+            "updated": "2026-12-01",
+            "status": "current",
+            "keywords": [
+              "runbook",
+              "alert",
+              "spend",
+              "oncall"
+            ],
+            "lines": [
+              "1. Read the router's routing dashboard and the gateway status before changing anything.",
+              "2. Compare the meter's spend with the gateway's own spend figure for the same window.",
+              "3. Check the plugin release log for a release in the last 24 hours.",
+              "4. The routing kill switch is a last resort: it moves every session to the frontier tier and multiplies cost."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "oncall-chat",
+      "use": "builtin/chat@1",
+      "title": "#agent-platform channel",
+      "layout": {
+        "row": 2,
+        "col": 1
+      },
+      "props": {
+        "team": "agent-tooling",
+        "card": {
+          "purpose": "The agent platform team's channel: releases, questions from engineers, on-call handovers.",
+          "owner": "Agent Tooling"
+        },
+        "threads": [
+          {
+            "id": "handover",
+            "title": "On-call handover",
+            "messages": [
+              {
+                "at_min": 0,
+                "sender": "Selam Tesfaye",
+                "text": "Morning. Quiet night, no pages. Routing has been on for every team since the 30 Nov rollout."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "change-audit",
+      "use": "builtin/audit_log@1",
+      "title": "Change audit log",
+      "layout": {
+        "row": 2,
+        "col": 2
+      },
+      "props": {
+        "team": "platform-infra",
+        "staff": [
+          "Nadia Haile",
+          "Tomas Reyes",
+          "Daniel Okafor",
+          "Grace Mensah",
+          "Selam Tesfaye"
+        ],
+        "card": {
+          "purpose": "Who changed what: policy edits, flag changes, gateway and meter configuration.",
+          "owner": "Platform Infra"
+        }
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "sessions-to-router",
+      "from": "pi-sessions.tasks_out",
+      "to": "copperline-router.tasks_in",
+      "kind": "query"
+    },
+    {
+      "id": "router-to-gateway",
+      "from": "copperline-router.requests_out",
+      "to": "model-gateway.requests_in",
+      "kind": "query"
+    },
+    {
+      "id": "gateway-to-router",
+      "from": "model-gateway.responses_out",
+      "to": "copperline-router.responses_in",
+      "kind": "query"
+    },
+    {
+      "id": "router-to-sessions",
+      "from": "copperline-router.results_out",
+      "to": "pi-sessions.results_in",
+      "kind": "query"
+    },
+    {
+      "id": "gateway-usage",
+      "from": "model-gateway.usage_out",
+      "to": "spend-meter.usage_in",
+      "kind": "stream"
+    }
+  ],
+  "context": {
+    "company": "Copperline (fictional). About 900 Pi coding-agent sessions per working day. Every session runs on the virtual model copperline/auto, which routes each request to a tier and effort under policy.yaml. Routing went on for every team on Mon 30 Nov 2026.",
+    "component_cards": {
+      "pi-sessions": {
+        "purpose": "Engineers' Pi coding-agent sessions. Each turn sends a large, mostly repeated prompt prefix (system prompt, tools, history) and a small new tail; review and plan work is about 30% of turns.",
+        "owner": "Agent Tooling (Nadia Haile)",
+        "quirks": [
+          "About 900 Pi sessions per working day; four runner processes in this model.",
+          "Sub-task (delegate) children start with a cold cache."
+        ],
+        "schedule": "Working hours, 08:00-18:00 local"
+      },
+      "copperline-router": {
+        "purpose": "The copperline/auto virtual model. Before every request it picks a tier and effort under policy.yaml: floors for review and plan work, failover within a tier, one shared request budget for all processes.",
+        "owner": "Agent Tooling (Tomas Reyes)",
+        "quirks": [
+          "Never switches model on a continuation request.",
+          "The policy file is the source of truth; engines only recommend.",
+          "/route off pins a session to the frontier tier."
+        ]
+      },
+      "model-gateway": {
+        "purpose": "OpenRouter-style gateway in front of Anthropic and OpenAI. Tiers: frontier anthropic/claude-opus-5-5 ($4/M input), standard anthropic/claude-sonnet-5-5 ($2/M), economy openai/gpt-6-luna ($0.10/M); output is 5x input on all three.",
+        "owner": "Platform Infra (Daniel Okafor)",
+        "quirks": [
+          "One API key shared by all runner processes; limits are per key.",
+          "Provider stickiness keeps a session on one upstream so its prompt cache stays warm."
+        ]
+      },
+      "spend-meter": {
+        "purpose": "Prices every usage record from the gateway and keeps spend per day against the agent budget; pages FinOps when the day's budget is passed.",
+        "owner": "FinOps (Grace Mensah)",
+        "quirks": [
+          "Daily budget $1,500.",
+          "Reads token counts from the gateway's usage records, not from invoices."
+        ],
+        "schedule": "Budget day resets 00:00 UTC"
+      },
+      "routing-flag": {
+        "purpose": "Feature flag copperline-routing: the share of sessions that use copperline/auto; the kill switch sends every session back to the frontier tier (configuration A).",
+        "owner": "Agent Tooling (Nadia Haile)",
+        "quirks": [
+          "Clients cache flag values for 5 minutes."
+        ]
+      },
+      "plugin-deploys": {
+        "purpose": "Rolls out releases of the router plugin to the Pi runner fleet, replica by replica, with automatic rollback on failed readiness.",
+        "owner": "Agent Tooling (Tomas Reyes)",
+        "schedule": "Releases at most once a day"
+      },
+      "price-sync": {
+        "purpose": "Copies the provider price sheet into the router's cost estimator and the spend meter's configuration once a night.",
+        "owner": "FinOps (Grace Mensah)",
+        "schedule": "Daily 02:00 UTC"
+      },
+      "trace-store": {
+        "purpose": "Stores one row per routing decision (rule id, tier chosen, estimate, actual usage) for audits and the weekly cost review.",
+        "owner": "Agent Tooling (Tomas Reyes)",
+        "quirks": [
+          "Written by the router after each response; read by the weekly cost review."
+        ]
+      }
+    },
+    "simplifications": [
+      "One gateway stands for the OpenRouter account in front of Anthropic and OpenAI; it bills cache reads at 0.05x input, the documented rate for the frontier and standard models (Opus 5.5, Sonnet 5.5). The economy model's true rate is 0.1x (see the price sheet), so a 60k-token economy request with 54k cached tokens is under-billed by about $0.0003.",
+      "Four runner processes stand for the Pi fleet. The price-sync job and the trace store are not wired to the routing traffic; their load comes from their own settings."
+    ]
+  }
+}

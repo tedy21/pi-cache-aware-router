@@ -39,3 +39,7 @@ jobs/
 
 # Pi working folder for local container runs (may hold prompts and model output)
 .sandbox/
+
+# Sim Hours sealed halves: never publish (skill rule); kept locally, sent only to the engine
+interim/world/scenarios/*/sealed/
+*.sealed.zip

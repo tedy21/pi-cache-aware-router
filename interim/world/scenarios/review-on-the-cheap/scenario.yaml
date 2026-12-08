@@ -1,0 +1,208 @@
+# S3 "Review on the cheap" (public half). Virtual t=0 is 11:00 on Thu 3 Dec 2026.
+# 13:10 router plugin release r14 (t=7800000); page 15:00 (t=14400000); end 16:30 (t=19800000).
+id: review-on-the-cheap
+version: 1.0.1
+world: {id: software/copperline-router, version: 0.1.0}
+title: Review on the cheap
+clock_origin: "2026-12-03T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Copperline agent platform (Pi sessions behind the copperline/auto router)
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Work out what changed and name the cause before anyone switches routing off.
+    reporter: priya
+    channel: slack
+    when: "15:00"
+    saw: The agent's review of a payments pull request approved a change that charges some customers twice. Its plans since lunch feel thin too.
+    impact: A double-charge bug nearly reached production and engineers have stopped trusting agent reviews.
+    ask: Can you find out why the agent's reviews got worse this afternoon?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 3141}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16200000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-priya-followup}}
+personas:
+  - id: priya
+    role: payments-engineering-lead
+    display_name: Priya Raman · Payments engineering lead
+    tone: Direct and worried about customers being charged twice. Not a routing expert.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The pull request was PAY-2291, a retry change in the card capture path. The agent's review said it looked safe. A human caught the double charge at 14:40."}
+      - {id: f-102, text: "Reviews this morning were sharp. The first thin one I noticed was a bit after one o'clock."}
+      - {id: f-103, text: "It is not just my team. The platform team's plans read shallow since lunch too."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [pr, pull, review, approved, bug, charge]}
+      - {fact_id: f-102, when_asked_about: [when, since, start, started, morning]}
+      - {fact_id: f-103, when_asked_about: [teams, other, plans, planning, everyone]}
+    fallback_reply: "I only see what the agent writes in my pull requests. You would have to ask the platform team how it is routed."
+    suggested_questions:
+      - {text: "Which pull request was it?", about: [pr]}
+      - {text: "When did the reviews get worse?", about: [when]}
+      - {text: "Is it only your team?", about: [teams]}
+    card:
+      background: Leads the payments engineering team; has used the Pi agent for reviews since the summer.
+      responsibilities: [the card capture and refund services, code review standards for payments]
+      saw:
+        - {at: "14:40", what: "A reviewer caught a double-charge bug in PAY-2291 that the agent's review had approved."}
+        - {at: "15:00", what: "The agent's review of a payments pull request approved a change that charges some customers twice, and its plans since lunch feel thin too.", about: [review, plans]}
+      knows:
+        - Payments reviews are supposed to run on the strongest model; that was the deal when routing went on.
+      normal:
+        - On a normal day the agent's review flags retry and idempotency risks in payments code.
+      relationships:
+        - {person: tomas, note: "owns the copperline router plugin"}
+        - {person: grace, note: "FinOps; watches the agent bill"}
+  - id: tomas
+    role: platform-engineer
+    display_name: Tomás Reyes · Agent Tooling
+    tone: Careful and a little proud of the router. Answers exactly what is asked.
+    knowledge_scope: [f-201, f-202, f-203]
+    facts:
+      - {id: f-201, text: "Router plugin release r14 went out at 13:10. It was a tidy-up: the policy file's keys were renamed to match the new schema."}
+      - id: f-202
+        text: >-
+          In r14 the policy file stores the review and plan minimum under min_tier. The plugin
+          itself was not changed, so it still looks for the old key, finds nothing and applies no
+          minimum. Pointing the plugin at min_tier restores it; nothing else needs to change.
+        requires_evidence_ids: [ev-router-routing]
+      - {id: f-203, text: "The kill switch puts every session on the frontier tier. It fixes quality and doubles the bill; I would only use it if nothing else works."}
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [release, released, deploy, deployed, r14, change, changed]}
+      - {fact_id: f-202, when_asked_about: [floor, tier, minimum, key, field, policy]}
+      - {fact_id: f-203, when_asked_about: [kill, switch, flag, "off"]}
+    fallback_reply: "The router does a lot of things. Which session, which rule, and what time?"
+    suggested_questions:
+      - {text: "Did anything ship today?", about: [release]}
+      - {text: "Why would review work run below the floor?", about: [floor]}
+      - {text: "Should we flip the kill switch?", about: [kill]}
+    card:
+      background: Built the copperline router plugin and owns its releases.
+      responsibilities: [the router plugin and policy.yaml, router releases]
+      saw:
+        - {at: "13:10", what: "Rolled out router plugin release r14, a small tidy-up of the policy file."}
+      knows:
+        - The router decides a tier for every request from policy.yaml; review and plan work has a minimum tier.
+      normal:
+        - On a normal afternoon every review and plan request runs on the frontier tier.
+      relationships:
+        - {person: priya, note: "payments lead; her team relies on agent reviews"}
+  - id: grace
+    role: finops-analyst
+    display_name: Grace Mensah · FinOps
+    tone: Cheerful and numbers-first.
+    knowledge_scope: [f-301, f-302]
+    facts:
+      - {id: f-301, text: "Agent spend this afternoon is well below yesterday's. I assumed the router was finally paying off."}
+      - {id: f-302, text: "The price-sheet sync ran at 02:00 as usual; no prices changed this week."}
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [spend, cost, bill, budget, cheaper]}
+      - {fact_id: f-302, when_asked_about: [price, prices, sync, sheet]}
+    fallback_reply: "I look at spend, not at what the agents write."
+    suggested_questions:
+      - {text: "How does today's spend look?", about: [spend]}
+      - {text: "Did any prices change?", about: [price]}
+    card:
+      background: FinOps analyst who reports agent spend to the leadership every week.
+      responsibilities: [the spend meter and the daily agent budget, the price sheet]
+      saw:
+        - {at: "14:30", what: "Agent spend for the afternoon came in lower than yesterday's."}
+      knows:
+        - The daily budget for agent spend is 1,500 dollars.
+      normal:
+        - Spend climbs steadily through working hours and stays well under budget.
+      relationships:
+        - {person: tomas, note: "owns the router that decides most of the bill"}
+evidence:
+  - id: ev-msg-priya
+    component_id: oncall-chat
+    kind: message
+    title: Priya Raman · Payments engineering lead
+    available_from: {t_virtual_ms: 14400000}
+    generator: {name: message.text, params: {sender: "Priya Raman · Payments engineering lead", text: "The agent's review of a payments pull request approved a change that charges some customers twice. Its plans since lunch feel thin too. Can you find out why the agent's reviews got worse this afternoon?"}}
+  - id: ev-msg-priya-followup
+    component_id: oncall-chat
+    kind: message
+    title: Priya Raman (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Priya Raman · Payments engineering lead", text: "Another thin review just now on a refund change. Should we stop using the agent for payments today?"}}
+  - id: ev-msg-release
+    component_id: plugin-deploys
+    kind: message
+    title: "#agent-platform release note"
+    available_from: {t_virtual_ms: 7800000}
+    generator: {name: message.text, params: {sender: "Tomás Reyes", text: "Router plugin r14 is rolling out: policy.yaml tidy-up, keys renamed to the new schema. No behaviour change expected."}}
+  - id: ev-router-routing
+    component_id: copperline-router
+    kind: dashboard
+    title: Router routing dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: copperline-router, source: routing}}
+  - id: ev-router-below-floor
+    component_id: copperline-router
+    kind: metric
+    title: Requests below the review/plan minimum
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: copperline-router, source: below_floor}}
+  - id: ev-runners
+    component_id: pi-sessions
+    kind: dashboard
+    title: Pi session runners
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: pi-sessions, source: runners}}
+  - id: ev-gateway-status
+    component_id: model-gateway
+    kind: dashboard
+    title: Model gateway status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-gateway, source: status}}
+  - id: ev-spend
+    component_id: spend-meter
+    kind: dashboard
+    title: Agent spend today
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: spend-meter, source: spend}}
+  - id: ev-rollout
+    component_id: plugin-deploys
+    kind: dashboard
+    title: Router plugin rollout
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: plugin-deploys, source: rollout}}
+  - id: ev-price-sync
+    component_id: change-audit
+    kind: audit_row
+    title: Change audit (today)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, change, by]
+        rows:
+          - ["13:10", "router plugin r14 rolled out to all runners", tomas]
+          - ["02:00", "price-sheet sync: 5 rows checked, 0 changed", price-sync]
+        note: Newest first.
+  - id: ev-policy-doc
+    component_id: runbooks
+    kind: log
+    title: Routing policy (plain words)
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-routing-policy}}
+actions:
+  - id: policy-doc-flag
+    component_id: runbooks
+    title: Flag the routing policy doc as outdated
+    description: Marks the plain-words routing policy page as outdated so engineers stop relying on it.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: kb.flag_doc, params: {component_id: runbooks, doc_id: kb-routing-policy, note: "flagged as outdated during the routing incident"}}

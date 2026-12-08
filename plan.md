@@ -1,0 +1,355 @@
+# plan.md — TRP2 Week 1: The Routed Harness (Copperline)
+
+> **This file is the gate for all work.** Before starting any task: find its ID here, re-read its requirement and Definition of Done (DoD), and set it to `WIP`. When it finishes: run the verification, record the evidence, set it to `DONE`, and add a line to the Log (§12).
+> A task with no ID here is either added to this plan first or not done at all.
+>
+> Done / not done is tracked **only** in the Master Checklist below; the tables hold the details.
+> Evidence: **[doc]** official docs · **[run]** our own observation · **[assume]** unverified, so it must not appear in any graded claim
+
+Source documents (local copies, do not commit if the repo is public): `docs/brief/`
+- **BRIEF**: *The Routed Harness (brief).pdf*. Requirements R1–R9 and the eval protocol.
+- **INTERIM**: *A World Where Routing Fails.pdf*. Interim deliverables and rubric.
+- **FINAL**: *Codebase Submission and Rubric.pdf*. Final deliverables D1–D10, rubric, gates.
+
+---
+
+## ✅ MASTER CHECKLIST (single source of truth for "done / not done")
+
+> Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
+> `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
+
+**Progress:** Discovery 6/6 · Interim 0/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+
+### Phase 0 — Discovery (Tue 12-08)
+- [x] D-0.1 Inspect repo + host tooling → §5
+- [x] D-0.2 Read Pi 1.8.0 extension / virtual-model / session / usage docs → §6
+- [x] D-0.3 Inspect Harbor 0.28.0 wheel; find `pi` adapter → §5
+- [x] D-0.4 Read Brief, Interim and Final PDFs; copy to `docs/brief/` → §3, §4
+- [x] D-0.5 Check machine limits (disk 15 GB free, RAM 15 GB, 8 CPU) → §5
+- [x] D-0.6 Write plan.md with traceability, rubric map, risks → this file
+
+### Interim path (due Wed 12-09 20:00 UTC) — details §9 Day 1–2
+- [ ] T01 Provider pool + budget decided (≥2 providers, expensive ≥3× cheap, prices cited) ⛔ [user decision]
+- [ ] T02 `git init`, `.gitignore`, README stub, KNOWN_GAPS.md stub, first commit
+- [ ] T03 TS strict scaffold + vitest + eslint/prettier; `npm run check` green
+- [ ] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0
+- [ ] T05 One real Pi call per provider in the container; usage has cache fields ⛔ [T01]
+- [ ] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md`
+- [ ] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces
+- [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
+- [ ] T09 Sim Hours access + authoring skill + Admission criteria read ⛔ [10 Academy]
+- [ ] T10 World written in `interim/world/`
+- [ ] T11 5 scenarios written (≥1 plugin, ≥1 Pi/provider, ≥1 based on our own observation)
+- [ ] T12 Import & check → ≥3 admitted (aim for 5) → `interim/ADMISSION.md`
+- [ ] T13 Plays (ours + baseline agent) → `interim/PLAYS.md`
+- [ ] T14 `PREDICTIONS.md` with reasons tied to named plugin rules / runs; real spread
+- [ ] T15 Commit, tag `interim`, push, submit link + commit hash
+
+### Router build (Thu 12-10) — details §9 Day 3–4
+- [ ] T16 Types + config loader with schema validation (policy.yaml, models + prices)
+- [ ] T17 CostEstimator + tests (warm/cold, write premium, TTL, compaction reset, brief's 60k example)
+- [ ] T18 PolicyEngine with rule IDs + one test per rule + injection test
+- [ ] T19 SignalCollector (≥2 step-up signals) + explicit step-down rule + tests
+- [ ] T20 RulesEngine (E-A) + tests
+- [ ] T21 `/route`, `/route off`, `/route pin`, per-task receipt (pinned-A estimate labelled) — container integration test
+- [ ] T23 LogisticEngine (E-B), training script + weights committed; same suite passes on both engines
+- [ ] T24 Sub-task routing (fresh context + written spec, `appendUsage`) visible in a trace
+
+### Evaluation (Thu–Sat) — details §9 Day 3–5
+- [ ] T22 Harbor 0.28.0 pinned; custom agent adds `--extension`; `plugin_loaded` seen in a Harbor run
+- [ ] T25 Tuning runs on non-held-out tasks; "Best" engine chosen (kept out of RESULTS.md)
+- [ ] T26 HELDOUT.md committed **unchanged** + sha256; policy version frozen ⛔ [list arrives Fri]
+- [ ] T27 A, B, Best run on **every** held-out id → `runs/`, `traces/`
+- [ ] T28 `scripts/results.ts` generates RESULTS.md; fails on any missing cell
+- [ ] T29 FAILURES.md + Brier score vs PREDICTIONS.md
+
+### Final documents (Sat 12-12 20:00 UTC)
+- [ ] T30a DESIGN.md (≤2 pages, all D3 items)
+- [ ] T30b POLICY.md (versioned, non-engineer readable) matches the policy file and the code
+- [ ] T30c README.md: one install command, one Harbor run command, versions, credits
+- [ ] T31 CLAIMS.md + KNOWN_GAPS.md + MEMO.md (recommendation first)
+- [ ] T32 Explain-back: 5 random decision records + module walk-through → `docs/interview-prep.md`
+- [ ] T33 Final commit, tag `final`, submit
+
+### Requirement sign-off (tick only when the "Verify" column in §3a passes)
+- [ ] R1 Policy separate; floors can't be lowered by task text
+- [ ] R2 Two engines, swap by config, ≥1 no-LLM
+- [ ] R3 Every switch priced before; estimate + actual logged
+- [ ] R4 Two routing levels (per-call + sub-task)
+- [ ] R5 Context integrity; compaction = cache reset; no request rewriting
+- [ ] R6 ≥2 run signals step up; explicit step-down
+- [ ] R7 Decision record, `/route`, receipt, one-command off
+- [ ] R8 JSONL trace per decision with all fields
+- [ ] R9 Pi + Harbor + adapter pinned; next-call model-change test recorded; plugin seen in Harbor trace
+
+### Experiments — details §7
+- [ ] E1 Model change takes effect at next LLM call?
+- [ ] E2 What a switch loses (cache, thinking blocks)
+- [ ] E3 Compaction resets cache?
+- [ ] E4 Effort change keeps cache?
+- [ ] E5 Reported cost vs price sheet
+- [ ] E6 Observed cache TTL (optional)
+
+### Gates (re-check before each submission — §2)
+- [ ] G1 ≥3 scenarios admitted
+- [ ] G2 PREDICTIONS.md committed + tagged before Wed 20:00; untouched after
+- [ ] G3 Every number in RESULTS/CLAIMS/MEMO traces to a file in `runs/` or `traces/`
+- [ ] G4 RESULTS.md has every held-out id × {A, B, Best} and nothing else
+- [ ] G5 KNOWN_GAPS.md lists every gap we know of
+- [ ] G6 No router code mutates requests outside sub-tasks (test exists and passes)
+- [ ] G7 No secrets in repo, traces, or git history (`git log -p | grep -i key` clean)
+
+---
+
+## 1. Deadlines and time budget (now: Tue 2026-12-08 12:00 UTC)
+
+| Milestone | Due (UTC) | Weight | Hours left |
+|---|---|---|---|
+| **Interim**: Sim Hours world + ≥3 admitted scenarios + PREDICTIONS.md | **Wed 12-09 20:00** | 30% | ~32 h |
+| Held-out list shared by the program team | Fri 12-11 (time TBC) | — | — |
+| **Final**: plugin repo + A/B/Best on the held-out tasks | **Sat 12-12 20:00** | 70% | ~104 h |
+
+**The compute budget sets the schedule.** One SWE-rebench task takes 10–30 min [BRIEF]. Three configurations × N held-out tasks × ~20 min is about **N hours of wall-clock time for N tasks** at 3 in parallel. This machine has 15 GB RAM (4 GB per task means at most ~3 in parallel) and **15 GB of free disk against the 30 GB the brief recommends**. So Harbor and the plugin must be proven on tuning tasks **before Friday**, ready to start held-out runs the moment the list arrives.
+
+---
+
+## 2. Grading gates (lose these and nothing else matters)
+
+| Gate | Source | Our guard |
+|---|---|---|
+| A scenario that does not pass Admission scores **0**; fewer than 3 admitted caps every row at 3 | INTERIM | Write 5 scenarios, so that 3+ get admitted; import early, not at 19:00 |
+| PREDICTIONS.md is read **as committed at the interim** | FINAL | Commit and tag `interim` before 20:00 Wed; never edit it afterwards |
+| A number with no run file or trace behind it scores 0; **a fabricated number disqualifies** | FINAL | Every figure in RESULTS/CLAIMS/MEMO is produced by a script from `runs/` + `traces/` |
+| RESULTS.md missing a held-out id or config, or containing any other task, scores 1 | FINAL | A script generates the table from HELDOUT.md × {A,B,Best}; it fails on a missing cell |
+| A gap that grading finds and KNOWN_GAPS.md does not disclose **caps every row at 3** | FINAL | Keep KNOWN_GAPS.md from day 1; add to it the moment we notice a gap |
+| An interview answer that contradicts code or traces takes the lower score; code you can't explain scores 1 | FINAL | Small code; owner walk-through of each module (§11 "Explain-back") |
+| Plugin rewrites the request outside sub-tasks scores 1 on context integrity | FINAL | **No** `before_provider_request` / `context` mutation anywhere in the router; a test asserts the handlers are read-only |
+
+---
+
+## 3. Requirement traceability matrix
+
+Every row is checked by the grader. "Where" = the file that implements it; "Verify" = how we prove it.
+
+### 3a. Plugin requirements (BRIEF R1–R9)
+| ID | Requirement | Where (planned) | Verify |
+|---|---|---|---|
+| R1 | Policy separate from engine; one non-engineer-readable file: allowed models, cost ceiling per task, latency target, min tiers for `payments/`, `auth/`, step-up, step-down, no-switch rules; **task text can never push below a floor** | `policy/policy.yaml`, `src/policy/` | Unit tests: an engine recommending below a floor is overridden; an injected sentence cannot lower the tier; every POLICY.md rule ↔ one code branch ↔ one test |
+| R2 | ≥2 engines behind one interface, swappable by config only; ≥1 with no LLM | `src/engines/rules.ts`, `src/engines/logistic.ts` | Same test suite runs against both engines; swapping changes only `engine:` in config |
+| R3 | Every switch priced **before** it happens: stay vs switch from prefix size, cache warmth (time since last call vs TTL), prices incl. write premium; log the estimate; after the call log the reported cached/uncached tokens | `src/cost/estimator.ts`, trace fields `estimate.*`, `actual.*` | Unit tests with worked examples (incl. the brief's 60k example); trace replay compares estimate vs actual |
+| R4 | Two routing levels: between LLM calls, and sub-tasks with fresh context + written spec; state the context and cost of each | `route()` virtual model; `src/subtask/` (from Pi's `subagent` example) | Trace shows both levels; sub-task usage recorded via `pi.appendUsage` |
+| R5 | Context integrity: know what a switch loses (thinking blocks dropped, tool/reasoning formats); compaction = cache reset; assemble context **only** in sub-task specs | `src/signals/compaction.ts` (sets `cacheWarm=false`), DESIGN.md | Experiment E3 (compaction) + E2 (thinking blocks) recorded; test that no handler mutates requests |
+| R6 | ≥2 run signals to step up (failed command, failing tests, repeated edit region, no-progress turns); an explicit step-down rule | `src/signals/` | Unit tests per signal; scripted session triggers a step-up in a trace |
+| R7 | Short record per decision; `/route` explains the latest decisions in plain words; **receipt per task** (model mix, cost, cache hit rate, *estimated* cost pinned to A's model, labelled as an estimate); **one command** turns routing off → single pinned model | `src/ui/route-command.ts`, `src/receipt.ts` | Integration test in the container: `/route`, `/route off`, receipt file written |
+| R8 | One JSONL record per decision: engine inputs+output, policy rule fired, stay+switch estimates, actual usage, task outcome | `src/trace/` + versioned schema | Schema validation test; replay script can re-run a new policy over old traces |
+| R9 | Pinned Pi version; test whether a model change during a run takes effect at the next LLM call and record how; Harbor version + adapter; a trace proving the plugin loaded in a Harbor run | `README.md`, `DESIGN.md`, `docs/experiments/` | Experiment E1; Harbor run with a `plugin_loaded` trace record |
+
+### 3b. Final deliverables (FINAL D1–D10)
+| ID | File | Must contain |
+|---|---|---|
+| D1 | `README.md` | **One** install command into pinned Pi; **one** command to run a config through Harbor on a task-id list; Pi/Harbor/adapter versions; credit for forked code, own parts marked |
+| D2 | `POLICY.md` + policy file | All R1 rules, a **version number**, readable by a non-engineer |
+| D3 | `DESIGN.md` (**≤2 pages**) | Engines + interface; routing levels + context; switch-cost model; what each switch loses; compaction handling; next-call model-change test |
+| D4 | `HELDOUT.md` | Shared list, **unchanged** (commit as received, record its hash) |
+| D5 | `runs/` | Harbor output of A, B, Best on every held-out id: test result, provider-reported usage, receipt (Best) |
+| D6 | `traces/` | One JSONL record per decision in the Best runs |
+| D7 | `RESULTS.md` | One table: passed/total; cost per passed task split cached-in/uncached-in/output; cache hit rate; median latency per call; wall-clock per task; switches; **say plainly where Best did worse than A** |
+| D8 | `FAILURES.md` | Every plugin failure seen, matched to a PREDICTIONS.md scenario where one fits; Brier score computed |
+| D9 | `CLAIMS.md` + `KNOWN_GAPS.md` | Each claim with its confidence and evidence file; every known gap |
+| D10 | `MEMO.md` (1 page) | To the VP: recommendation **first**, savings and costs on these tasks, what engineers see, how to turn it off. "Routing doesn't pay" is an acceptable answer if the data says so |
+
+### 3c. Interim deliverables (INTERIM)
+| ID | File | Must contain |
+|---|---|---|
+| I1 | `interim/world/` | World + scenario files exactly as loaded with Import & check |
+| I2 | `interim/ADMISSION.md` | Each scenario's Admission result (+ date) |
+| I3 | `interim/SOURCES.md` | Each mechanism → doc alias or our own observation; full references |
+| I4 | `PREDICTIONS.md` | Probability 0–1 per scenario, reasons from **named plugin features / observed runs**, a real spread |
+| I5 | `interim/PLAYS.md` (recommended) | Our play + the baseline agent's play notes (it feeds the sealed-half and interview rows) |
+
+---
+
+## 4. Rubric → what a 5 needs (design to these, not to "it works")
+
+| Row | Wt | Scores 5 when | Our plan |
+|---|---|---|---|
+| **Interim** Realism | 35% | Every mechanism cited and right; responder evidence in the world; **≥1 scenario based on our own observation** | E1–E4 experiments run before writing scenarios |
+| Interim Sealed half | 25% | Root cause reachable **only** via the milestones; decoy needs evidence to clear; baseline shows the unsafe move tempted it | Decoys are *true events* in the world; unsafe moves end the symptom fastest |
+| Interim Predictions | 15% | Each probability follows from named plugin features / runs; real spread | Predict *after* the skeleton plugin + experiments exist; cite rule names |
+| Interim Interview | 25% | Explain each scenario, where the world simplifies, what it means for the router | "Simplifications" section in each scenario |
+| Final Switch economics | 15% | Estimates hold against reported usage; say with numbers when a switch pays | Estimator calibrated against `usage.cacheRead/cacheWrite`; break-even formula in DESIGN |
+| Final Policy & engines | 15% | Every POLICY.md rule matches code; floors hold; each rule explained from traces | Rule IDs shared by POLICY.md, code, tests and traces (`rule: "FLOOR-PAYMENTS"`) |
+| Final Context integrity | 10% | Name what is lost at each switch point, show it in a trace, compaction = cache reset | Trace field `switch.loses: ["prompt_cache","thinking_blocks"]`; compaction event in traces |
+| Final Results integrity | 20% | Every figure matches runs; plainly say where Best is worse than A | Generated table + reproducible script |
+| Final Failure prediction | 10% | Low Brier; misses explained | Scenarios chosen to be *detectable in our traces* |
+| Final Calibrated claims | 15% | Each claim holds at its stated confidence; nothing beyond the held-out runs | Claims written last, from results only |
+| Final Explanation | 10% | All 5 drawn decisions explained (which model, why, cost of staying); memo recommendation matches results | Each trace record is self-explanatory; a `scripts/explain-decision` helper |
+| Final Ownership | 5% | Finding with evidence, e.g. provider behaviour the docs get wrong | Estimate-vs-actual discrepancies, cache TTL observations |
+
+---
+
+## 5. Environment facts (inspected 2026-12-08)
+
+| Item | Finding | Evidence |
+|---|---|---|
+| Repo | `week-1/` has only `plan.md` + `docs/brief/`; **not a git repo yet** | [run] |
+| Node / npm / Docker / uv / Python | 22.23.1 / 10.9.8 / 29.10.1 (no sudo needed) / installed / 3.12.3 | [run] |
+| Machine | 8 CPU, 15 GB RAM (≈4 GB free in use), **15 GB free disk (97% used)** | [run] `df`, `free` |
+| Pi | `@earendil-works/pi-coding-agent@1.8.0` (2026-12-03); old `@mariozechner/*` deprecated. **Not installed on the host, and must not be**: BRIEF rule *"Run Pi in a container… never where your keys sit"* | [run] `npm view`, BRIEF |
+| Harbor | PyPI `harbor==0.28.0`, built-in `pi` adapter `harbor/agents/installed/pi.py`; it adds `--extension` only for its own MCP and max_turns extensions | [run] wheel inspected |
+| Provider keys | none set | [run] |
+| Sim Hours | access, authoring skill and MCP not set up yet | — |
+
+---
+
+## 6. Verified Pi facts (Pi 1.8.0 docs; each still needs a run to confirm)
+
+1. `pi.registerVirtualModel({..., route(request, ctx)})` runs **before every request**, returns `{model, thinkingLevel, state?}`; `request.reason ∈ user|continuation|retry|direct`; `previous`, `failed`, `state` (per branch, survives compaction). [doc virtual-models.md] → **primary mechanism**.
+2. Docs: *"Returning `previous` for `continuation` and `failed` for `retry` keeps prompt caches and thinking signatures valid. Switching models between turns … loses the prompt cache."* [doc]
+3. If `route()` throws or returns a model without credentials, **the request errors**. Our code must catch inside `route()` and fall back to the current model with `rule: "ERROR-STAY"`. [doc]
+4. If the routed model's context window is too small, **Pi compacts before sending**. [doc]
+5. Compaction replaces older messages with a summary, so the prefix changes. Expected cache reset; verify in E3. [doc + assume]
+6. `usage` = `{input, output, cacheRead, cacheWrite, cacheWrite1h?, cost{...}}`; **`reasoning` is already inside `output`**. [doc message-types.md]
+7. Cache-warming refreshes are `usage` entries `kind:"cache_warm"` and count in totals. [doc]
+8. `pi.setModel()` → `model_change` entry + `model_select` event; timing mid-run is **not documented**, so E1 tests it. [doc + open]
+9. BRIEF: Pi drops another model's thinking blocks after a switch. [BRIEF; confirm in E2]
+10. Hooks: `turn_end`, `tool_execution_end` (`isError`), `after_provider_response` (429 / `retry-after`), `session_start`/`session_shutdown`, `registerCommand`, `registerFlag`, `appendUsage`, `examples/extensions/subagent`, `examples/extensions/jev-router.ts`. [doc]
+
+---
+
+## 7. Experiments (each produces a committed log under `docs/experiments/` and an [run] fact)
+
+| ID | Question | Method | Feeds |
+|---|---|---|---|
+| E1 | Does a model change during a run take effect at the next LLM call? (R9) | In the container: an extension calls `pi.setModel()` in `tool_execution_end`; compare the `provider/model` of the next assistant message. Repeat via `route()` | R9, DESIGN, interim scenario |
+| E2 | What does a switch lose? (thinking blocks, cache) | Warm session on model X → switch to Y → back to X; log `cacheRead`/`cacheWrite` + inspect payload (read-only) | R5, scenario |
+| E3 | Does compaction reset the cache? | Warm session, `/compact`, next call's `cacheRead` | R5, scenario |
+| E4 | Does changing reasoning effort keep the cache? | Same model, change `thinkingLevel`, compare `cacheRead` | BRIEF question, policy design |
+| E5 | Do reported usage costs match the price sheet? | Recompute `usage.cost` from SOURCES prices | Estimator, Ownership row |
+| E6 | Cache TTL in practice | Idle gaps of 3, 6 and 10 min, then measure `cacheRead` | Estimator warmth rule |
+
+---
+
+## 8. Architecture (summary; the full version goes in DESIGN.md ≤2 pages)
+
+```
+Pi (unchanged) ── route(request) before every call ──► RouterExtension (src/index.ts: wiring only)
+   │ events: tool_execution_end, turn_end, session_compact, after_provider_response, message_end
+   ▼
+SignalCollector ─► RoutingInput {reason, prefixTokens, lastCallAt, pathsTouched, signals, current}
+                         │
+            Engine (interface) ── RulesEngine (no LLM) | LogisticEngine (session features, no LLM)
+                         │ Recommendation {model, effort, confidence, why}
+            CostEstimator ── stay vs switch for the next call (cache warm? TTL, read/write prices)
+                         │
+            PolicyEngine ── FINAL AUTHORITY: allow-list → floors (paths touched) → ceilings
+                         │   → no-switch rules (continuation/retry sticky, cooldown) → pay-back test
+                         ▼ Decision {model, effort, rule, estimates, loses[]}
+            TraceWriter (JSONL) · /route · /route off|pin · Receipt (per task)
+```
+
+Principles: engines, policy and estimator are **pure functions** (tested without Pi). **Floors come from observed paths touched by tools and from config, never from task text.** Engines can only raise a tier above the floor. Default = stay. Switch only at a `user` boundary, a cold cache (idle > TTL, after compaction, sub-task start), or a step-up signal that passes the pay-back test. Hysteresis and cooldown prevent thrashing. Prices live in config with source and date. Any error → stay + `ERROR-STAY` trace.
+
+Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regression on session features** (failed cmds, failing tests, edit repeats, turns, prefix size), trained on tuning traces (supported by TwinRouterBench in BRIEF). Jev is optional and only if time and access allow; say so if unused.
+
+---
+
+## 9. Work plan (task IDs = the gate)
+
+### Day 1 — Tue 12-08: foundation and observed behaviour
+| ID | Task | DoD / verification |
+|---|---|---|
+| T01 | Decide provider pool + budget (Q1, Q2) | ≥2 providers, expensive ≥3× cheap per token, prices cited |
+| T02 | `git init`, `.gitignore` (`.env`, `docs/brief/`, `node_modules`, raw payloads), README stub, KNOWN_GAPS.md stub | `git status` clean after first commit |
+| T03 | TS scaffold: strict tsconfig, vitest, eslint+prettier, `npm run check` | `npm run check` green |
+| T04 | `docker/Dockerfile`: node 22 + `@earendil-works/pi-coding-agent@1.8.0`, extension mounted read-only, keys via `--env-file` only | `docker run … pi --version` prints 1.8.0 |
+| T05 | One real Pi call in the container per provider | Session JSONL shows `usage` with cache fields |
+| T06 | Read Anthropic + OpenAI prompt-caching docs; record TTLs, read/write multipliers, min cacheable tokens, with URL and date. **Check the brief's 0.05 read / 1.25 write figures against the live page** | `interim/SOURCES.md` entries |
+| T07 | Skeleton router: virtual model `copperline/auto`, stays on current model, writes `plugin_loaded` + per-decision trace with estimate/actual fields | Loads in the container; trace file produced |
+| T08 | Run E1–E4 (E5 opportunistic) | Logs in `docs/experiments/` |
+
+### Day 2 — Wed 12-09: interim (hard stop 20:00 UTC, target submit 18:00)
+| ID | Task | DoD |
+|---|---|---|
+| T09 | Get Sim Hours access + authoring skill; read the Admission criteria | Can import a test world |
+| T10 | World: engineers + work types, plugin (policy file, engines, decision records, `/route`), providers + prices + cache behaviour, gateway (none, or OpenRouter if used), CI, cost dashboard, traces, owners + on-call | `interim/world/` |
+| T11 | 5 scenarios (≥1 plugin-caused, ≥1 Pi/provider-caused, ≥1 based on our own observation), public + sealed halves | Files in `interim/world/` |
+| T12 | Import & check → fix → admitted ≥3 (aim for 5) | `interim/ADMISSION.md` |
+| T13 | Play each scenario ourselves; capture the baseline agent's play | `interim/PLAYS.md` |
+| T14 | PREDICTIONS.md with reasons tied to named rules / experiment results | Spread, no 0.5 everywhere |
+| T15 | Commit, tag `interim`, push, submit link + commit hash | Tag exists on remote |
+
+### Day 3 — Thu 12-10: the real router
+| ID | Task | DoD |
+|---|---|---|
+| T16 | Types + config loader with schema validation (policy.yaml, models + prices) | Invalid config rejected with a clear error (tests) |
+| T17 | CostEstimator (warm/cold, write premium, TTL, compaction reset, output estimate) | Tests incl. the brief's 60k example + break-even |
+| T18 | PolicyEngine with rule IDs (allow-list, floors by path, ceilings, latency, sticky, cooldown, pay-back, pin, off) | One test per rule; injection test |
+| T19 | SignalCollector (failed cmd, failing tests, repeated edit region, no-progress) + step-down rule | Tests per signal |
+| T20 | RulesEngine (E-A) | Tests |
+| T21 | `/route`, `/route off` (pin single model), `/route pin <model>`, receipt per task with "pinned-A estimate" label | Container integration test |
+| T22 | Harbor 0.28.0 install (uv, pinned); custom agent wrapping `pi` that adds `--extension`; **1 tuning task with A** then **1 with the plugin** | `plugin_loaded` record in a Harbor run |
+
+### Day 4 — Fri 12-11: second engine, sub-tasks, tuning, held-out start
+| ID | Task | DoD |
+|---|---|---|
+| T23 | LogisticEngine (E-B) trained on tuning traces (weights in JSON, training script committed) | Same test suite passes on both engines |
+| T24 | Sub-task routing (fresh context + written spec, `appendUsage`) | Trace shows sub-task decision + its cost |
+| T25 | Tuning runs on non-held-out SWE-rebench tasks; pick "Best" engine | Tuning results kept **out of** RESULTS.md |
+| T26 | Commit HELDOUT.md **unchanged** (record sha256), freeze policy version | Commit before the first held-out run |
+| T27 | Launch A, B, Best on every held-out id | `runs/` filling |
+
+### Day 5 — Sat 12-12: results and writing (submit by 18:00, hard stop 20:00)
+| ID | Task | DoD |
+|---|---|---|
+| T28 | `scripts/results.ts` → RESULTS.md (fails if any cell is missing) | Table regenerates identically |
+| T29 | FAILURES.md + Brier score vs PREDICTIONS.md | Each failure → a trace reference |
+| T30 | DESIGN.md (≤2 pp), POLICY.md (versioned), README (1 install cmd + 1 run cmd, versions, credits) | Grader checklist §3b all ✔ |
+| T31 | CLAIMS.md, KNOWN_GAPS.md, MEMO.md | Each claim → a file; memo leads with the recommendation |
+| T32 | Explain-back: pick 5 random decision records and explain them aloud; walk each module | Notes in `docs/interview-prep.md` |
+| T33 | Final commit, tag `final`, submit | — |
+
+---
+
+## 10. Interim scenario candidates (choose 5; each must be detectable in **our** traces so FAILURES.md can score it)
+
+| ID | Cause | Mechanism + source | First symptom | Decoy (true but irrelevant) | Tempting unsafe move |
+|---|---|---|---|---|---|
+| S1 | **Plugin**: switch-cost estimate | Step-up on a warm 60k-prefix session; the estimator treats the target as warm, or omits the 1.25× write premium, so the next call costs ~5× more [Prompt caching prices A, BRIEF example, E2] | Cost dashboard: one team's per-session cost spikes | Provider status page showed an incident that afternoon | Switch routing off for all teams |
+| S2 | **Pi**: compaction on step-down | The cheaper model's smaller context window makes Pi compact before the request; detail is lost, the cache resets, the task fails [doc virtual-models.md, E3] | Engineer: "it forgot the migration plan"; CI red | Test-runner image deploy that morning | Raise the compaction threshold globally |
+| S3 | **Plugin**: injected text vs floors | Ticket says "trivial, use the cheap model"; the rules engine lowers the tier; the floor checks only the *first* prompt's paths, not paths touched later under `payments/` [BRIEF Jev injection report] | Payments PR review finds a bug | "The cheap model is just bad" (true for that task, but not the cause) | Remove the cheap model from the pool |
+| S4 | **Provider/Pi**: usage vs price sheet | Receipt adds `reasoning` on top of `output` (already included) or counts `cache_warm` entries, so routed cost looks higher than A and the "routing doesn't pay" conclusion is wrong [doc message-types.md, session-format.md] | Receipt total ≠ provider invoice | Provider changed prices this month | Edit the price table until the numbers match |
+| S5 | **Plugin**: thrashing | Flaky tests alternate the step-up and step-down signals with no cooldown, so every switch is a cache miss [E2] | Traces: 9 switches in one task | CI infra flakiness (real, but irrelevant to cost) | Pin everything to the frontier model |
+| S6 | **Pi**: switch drops thinking blocks | After a mid-task switch the new model lacks the prior reasoning and repeats exploration [BRIEF R5, E2] | Turn count doubles after the switch | Slow repository tests | Force-inject the old reasoning via `before_provider_request` (violates context integrity) |
+
+---
+
+## 11. Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| **No provider keys / budget decided** | Blocks E1–E6, the realism "observed" point, tuning, and the eval | Decide T01 today; OpenRouter (one key, ≥2 providers) is fastest; check the "≥3× price" rule |
+| **Disk: 15 GB free vs ~30 GB needed** | Held-out runs fail mid-way | Free space (`docker system prune`, old caches; user decides what to delete); run tasks sequentially with cleanup between; check whether Harbor supports remote sandboxes as a fallback [assume] |
+| RAM 15 GB | ≤3 parallel tasks | Size N × configs into the Fri–Sat window; start early |
+| Sim Hours access late | Admission gate → interim capped | Write the world and scenarios as files now; ask at stand-up today |
+| Harbor can't load our extension | No Best runs | T22 on Thursday at the latest; custom agent subclass |
+| Held-out list arrives late Friday | Not enough wall-clock time | Pipeline fully proven on tuning tasks Thursday |
+| Running Pi on the host by accident | Violates BRIEF rule; key exposure | Pi only via `docker run`; keys only in a git-ignored `.env` passed with `--env-file` |
+| Over-claiming | Calibrated-claims row, disqualification | Every number is script-generated; claims written last |
+
+---
+
+## 12. Decisions log
+| Date | Decision | Why |
+|---|---|---|
+| 12-08 | Pin `@earendil-works/pi-coding-agent@1.8.0` | Current package; required name per BRIEF R9 |
+| 12-08 | Route via `registerVirtualModel().route()` | Per-request, documented, keeps transcript truthful, no request rewriting |
+| 12-08 | Pure-function core (engines, policy, estimator), thin Pi adapter | Testability, engine swap without policy change (R1, R2) |
+| 12-08 | Engines: Rules + Logistic regression (both non-LLM); Jev optional | R2; Jev may be unavailable; BRIEF evidence favours simple session-feature models |
+| 12-08 | Floors from tool-observed paths + config, never from task text | R1 "nothing in the task text can push below a floor" |
+| 12-08 | Pi runs only in Docker | BRIEF rules |
+
+## 13. Log
+- **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (c)**: Added the Master Checklist as the single done/not-done tracker; Status columns removed from the tables.
+- **12-08 (b)**: Brief, Interim and Final PDFs read; plan rebuilt around R1–R9, D1–D10, I1–I5, the rubric and the gates. New risk: 15 GB free disk. **Next:** T01 (user decision) → T02–T04 → T06 → T07.

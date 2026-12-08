@@ -1,0 +1,38 @@
+# --- Secrets: never commit ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+auth.json
+
+# --- Course material (licensed to us; not ours to redistribute) ---
+docs/brief/
+week1/
+
+# --- Node / TypeScript ---
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.npm/
+
+# --- Python (Harbor tooling) ---
+.venv/
+__pycache__/
+*.pyc
+
+# --- Pi / Harbor local state ---
+# Pi session dirs created by local experiments may hold full prompts; keep them out.
+.pi/
+pi-sessions/
+# Harbor writes job output here by default; we copy curated results into runs/ instead.
+jobs/
+# Raw provider payload dumps from debugging (may contain prompts).
+*.payload.json
+
+# --- OS / editor ---
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Run pinned Pi inside Docker with the router extension mounted read-only.
+#
+#   scripts/pi-docker.sh [pi args...]      e.g.  scripts/pi-docker.sh --version
+#
+# Safety rules (BRIEF: "Run Pi in a container... never where your keys sit"):
+#   - Pi works in ./.sandbox (git-ignored), never in this repository.
+#   - src/ is mounted read-only at /opt/router; Pi cannot change the router.
+#   - Keys come only from ./.env via --env-file (if present); nothing is read from the host shell.
+#   - Runs as the image's non-root user, all Linux capabilities dropped.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+image="${PI_IMAGE:-pi-router-dev:1.8.0}"
+sandbox="${PI_SANDBOX:-$repo_root/.sandbox}"
+mkdir -p "$sandbox"
+
+env_args=()
+if [[ -f "$repo_root/.env" ]]; then
+  env_args=(--env-file "$repo_root/.env")
+fi
+
+tty_args=()
+if [[ -t 0 && -t 1 ]]; then
+  tty_args=(-it)
+fi
+
+exec docker run --rm "${tty_args[@]}" \
+  --cap-drop ALL \
+  --security-opt no-new-privileges \
+  "${env_args[@]}" \
+  -v "$sandbox:/workspace" \
+  -v "$repo_root/src:/opt/router/src:ro" \
+  -v pi-router-dev-home:/home/node/.pi/agent \
+  "$image" "$@"

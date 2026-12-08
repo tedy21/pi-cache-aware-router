@@ -36,3 +36,6 @@ jobs/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Pi working folder for local container runs (may hold prompts and model output)
+.sandbox/

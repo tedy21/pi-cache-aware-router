@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 2/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 3/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -32,7 +32,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [ ] T01 Provider pool + budget decided (≥2 providers, expensive ≥3× cheap, prices cited) ⛔ [user decision]
 - [x] T02 `git init`, `.gitignore`, README stub, KNOWN_GAPS.md stub, first commit → commit `7ef545a`; tree clean; `.env`, `docs/brief/`, `week1/` verified ignored
 - [x] T03 TS strict scaffold + vitest + eslint/prettier; `npm run check` green → `npm run check` passes; planted bug probe caught by tsc (TS2322) and eslint (no-floating-promises)
-- [ ] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0
+- [x] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0 → `docker/Dockerfile`, `scripts/pi-docker.sh`; verified: version 1.8.0, user `node` (uid 1000), CapEff 0, 0 key-like env vars without `.env`, `src` mount read-only, repo `.env` not visible
 - [ ] T05 One real Pi call per provider in the container; usage has cache fields ⛔ [T01]
 - [ ] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md`
 - [ ] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces
@@ -194,7 +194,7 @@ Every row is checked by the grader. "Where" = the file that implements it; "Veri
 |---|---|---|
 | Repo | `week-1/` has only `plan.md` + `docs/brief/`; **not a git repo yet** | [run] |
 | Node / npm / Docker / uv / Python | 22.23.1 / 10.9.8 / 29.10.1 (no sudo needed) / installed / 3.12.3 | [run] |
-| Machine | 8 CPU, 15 GB RAM (≈4 GB free in use), **15 GB free disk (97% used)** | [run] `df`, `free` |
+| Machine | 8 CPU, 15 GB RAM (≈4 GB free in use); disk was 15 GB free, **now 184 GB free** after the user cleaned up (12-08) | [run] `df`, `free` |
 | Pi | `@earendil-works/pi-coding-agent@1.8.0` (2026-12-03); old `@mariozechner/*` deprecated. **Not installed on the host, and must not be**: BRIEF rule *"Run Pi in a container… never where your keys sit"* | [run] `npm view`, BRIEF |
 | Harbor | PyPI `harbor==0.28.0`, built-in `pi` adapter `harbor/agents/installed/pi.py`; it adds `--extension` only for its own MCP and max_turns extensions | [run] wheel inspected |
 | Provider keys | none set | [run] |
@@ -329,7 +329,7 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | Risk | Impact | Mitigation |
 |---|---|---|
 | **No provider keys / budget decided** | Blocks E1–E6, the realism "observed" point, tuning, and the eval | Decide T01 today; OpenRouter (one key, ≥2 providers) is fastest; check the "≥3× price" rule |
-| **Disk: 15 GB free vs ~30 GB needed** | Held-out runs fail mid-way | Free space (`docker system prune`, old caches; user decides what to delete); run tasks sequentially with cleanup between; check whether Harbor supports remote sandboxes as a fallback [assume] |
+| ~~Disk: 15 GB free vs ~30 GB needed~~ **Resolved 12-08: 184 GB free** | — | Free space (`docker system prune`, old caches; user decides what to delete); run tasks sequentially with cleanup between; check whether Harbor supports remote sandboxes as a fallback [assume] |
 | RAM 15 GB | ≤3 parallel tasks | Size N × configs into the Fri–Sat window; start early |
 | Sim Hours access late | Admission gate → interim capped | Write the world and scenarios as files now; ask at stand-up today |
 | Harbor can't load our extension | No Best runs | T22 on Thursday at the latest; custom agent subclass |
@@ -350,9 +350,12 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | 12-08 | Pi runs only in Docker | BRIEF rules |
 | 12-08 | TypeScript pinned to 6.0.3, not 7.x | typescript-eslint 8.75 supports TS `<6.1.0` only |
 | 12-08 | Prettier formats code only, not `*.md` | Hand-edited docs keep their table layout |
+| 12-08 | Pi container: pinned node 22.23.1 + Pi 1.8.0, non-root, caps dropped, works in git-ignored `.sandbox/`, router `src/` mounted read-only | BRIEF container rule; Pi docs containerization.md; Pi must never edit our code or see `.env` |
+| 12-08 | The user commits and pushes; Claude only prepares changes + commit message | User rule |
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (g)**: T04 done: image `pi-router-dev:1.8.0` (689 MB) built and verified. Disk risk resolved (184 GB free).
 - **12-08 (f)**: T03 done: strict TS 6.0.3, vitest 5.1.2, eslint 10.16 + typescript-eslint 8.75 (strictTypeChecked), prettier 3.10.2, @types/node 22; all pinned exact. Repo recreated earlier to clear the stale contributor cache.
 - **12-08 (e)**: Public repo created: github.com/tedy21/pi-cache-aware-router (main pushed). Rule from user: no AI attribution in commits/PRs.
 - **12-08 (d)**: T02 done: repo on `main`, first commit `7ef545a`. Found the user-added `week1/` PDF copies and git-ignored them (not deleted). KNOWN_GAPS G-001..G-004 opened.

@@ -351,6 +351,7 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (e)**: Public repo created: github.com/tedy21/pi-cache-aware-router (main pushed). Rule from user: no AI attribution in commits/PRs.
 - **12-08 (d)**: T02 done: repo on `main`, first commit `7ef545a`. Found the user-added `week1/` PDF copies and git-ignored them (not deleted). KNOWN_GAPS G-001..G-004 opened.
 - **12-08 (c)**: Added the Master Checklist as the single done/not-done tracker; Status columns removed from the tables.
 - **12-08 (b)**: Brief, Interim and Final PDFs read; plan rebuilt around R1–R9, D1–D10, I1–I5, the rubric and the gates. New risk: 15 GB free disk. **Next:** T01 (user decision) → T02–T04 → T06 → T07.

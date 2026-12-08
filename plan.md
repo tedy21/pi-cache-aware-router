@@ -29,6 +29,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] D-0.6 Write plan.md with traceability, rubric map, risks → this file
 
 ### Interim path (due Wed 12-09 20:00 UTC) — details §9 Day 1–2
+> **Interim is a separate milestone (user, 12-08).** Until Wed 20:00 UTC: no further router code. Work order: **T10 world → T11 scenarios → T14 predictions → T12 Admission → T13 plays → T15 submit.** The world describes the router *as designed* (plan §8); its policy rules and rule ids become the spec for T16–T21, and each scenario becomes a test case for the final (Phase 5). T05/T08 (real calls, experiments) slot in as soon as keys exist; they strengthen realism but do not block writing.
 - [ ] T01 Provider pool + budget decided (≥2 providers, expensive ≥3× cheap, prices cited) ⛔ [user decision]
 - [x] T02 `git init`, `.gitignore`, README stub, KNOWN_GAPS.md stub, first commit → commit `7ef545a`; tree clean; `.env`, `docs/brief/`, `week1/` verified ignored
 - [x] T03 TS strict scaffold + vitest + eslint/prettier; `npm run check` green → `npm run check` passes; planted bug probe caught by tsc (TS2322) and eslint (no-floating-promises)
@@ -38,7 +39,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces → `src/` (7 modules), 35 unit tests green; container smoke test `docs/experiments/2026-12-08-t07-skeleton-smoke.md` (Pi lists `copperline/auto`, `plugin_loaded` with Pi 1.8.0, decision record with outcome `error` for a model without credentials). First observed Pi behaviour: F4
 - [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
 - [ ] T09 Sim Hours access + authoring skill + Admission criteria read ⛔ [10 Academy]
-- [ ] T10 World written in `interim/world/`
+- [ ] T10 World written in `interim/world/` (WIP: content draft `interim/world/copperline-world.md` done 12-08: teams, platform, router + `policy.yaml` v1.0 rule ids, prices, gateway, 10 responder surfaces, 6 alerts, owners, recent events, simplifications. Remaining: convert to the Sim Hours format once T09 gives the authoring skill)
 - [ ] T11 5 scenarios written (≥1 plugin, ≥1 Pi/provider, ≥1 based on our own observation)
 - [ ] T12 Import & check → ≥3 admitted (aim for 5) → `interim/ADMISSION.md`
 - [ ] T13 Plays (ours + baseline agent) → `interim/PLAYS.md`
@@ -362,6 +363,8 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (k)**: T10 content draft written. Its `policy.yaml` v1.0 rule ids (STAY-CONTINUATION, FLOOR-SENSITIVE, STEP-UP-FAILURES, STEP-UP-REPEAT, STEP-DOWN-CLEAN, SWITCH-PAYBACK, COLD-CACHE, COOLDOWN, MAX-SWITCHES, CEILING-TASK, LATENCY-TARGET, FAILOVER, PIN/OFF) are the spec for T18.
+- **12-08 (j)**: Reprioritised: interim is a separate milestone; router build (T16+) paused until after Wed 20:00 UTC. Next: T10.
 - **12-08 (i)**: T07 done: skeleton router (`src/`), 35 tests, container smoke test. Observed F4 (Pi names the virtual model on a rejected route). Pi types added as devDependency 1.8.0 (`--ignore-scripts`). KNOWN_GAPS G-005..G-008 added.
 - **12-08 (h)**: T06 done: `interim/SOURCES.md` written from Anthropic, OpenAI and OpenRouter docs (read 12-08). Findings: brief's 0.05×/1.25× holds for Opus/Sonnet 5.5 only; effort changes can break caches; OpenAI pre-5.6 has no write premium; OpenRouter sticky fallback silently resets caches. Added scenarios S7, S8.
 - **12-08 (g)**: T04 done: image `pi-router-dev:1.8.0` (689 MB) built and verified. Disk risk resolved (184 GB free).

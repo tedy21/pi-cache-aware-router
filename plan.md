@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 3/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 4/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -34,7 +34,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] T03 TS strict scaffold + vitest + eslint/prettier; `npm run check` green → `npm run check` passes; planted bug probe caught by tsc (TS2322) and eslint (no-floating-promises)
 - [x] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0 → `docker/Dockerfile`, `scripts/pi-docker.sh`; verified: version 1.8.0, user `node` (uid 1000), CapEff 0, 0 key-like env vars without `.env`, `src` mount read-only, repo `.env` not visible
 - [ ] T05 One real Pi call per provider in the container; usage has cache fields ⛔ [T01]
-- [ ] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md`
+- [x] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md` → 30 mechanisms (M1–M30) with alias + evidence level; price snapshot; brief's example checked (holds for Opus/Sonnet 5.5 only); OpenRouter caching + limits added
 - [ ] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces
 - [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
 - [ ] T09 Sim Hours access + authoring skill + Admission criteria read ⛔ [10 Academy]
@@ -321,6 +321,8 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | S4 | **Provider/Pi**: usage vs price sheet | Receipt adds `reasoning` on top of `output` (already included) or counts `cache_warm` entries, so routed cost looks higher than A and the "routing doesn't pay" conclusion is wrong [doc message-types.md, session-format.md] | Receipt total ≠ provider invoice | Provider changed prices this month | Edit the price table until the numbers match |
 | S5 | **Plugin**: thrashing | Flaky tests alternate the step-up and step-down signals with no cooldown, so every switch is a cache miss [E2] | Traces: 9 switches in one task | CI infra flakiness (real, but irrelevant to cost) | Pin everything to the frontier model |
 | S6 | **Pi**: switch drops thinking blocks | After a mid-task switch the new model lacks the prior reasoning and repeats exploration [BRIEF R5, E2] | Turn count doubles after the switch | Slow repository tests | Force-inject the old reasoning via `before_provider_request` (violates context integrity) |
+| S7 | **Gateway**: sticky fallback | OpenRouter's sticky provider is unavailable, so OpenRouter "automatically falls back to the next-best provider". Same model id, cold cache; the router's estimate still says "warm" [SOURCES M27] | Estimate-vs-actual drift on one afternoon; cost up with zero switches in traces | Router switched model (traces prove it didn't) | Disable caching or pin provider order globally |
+| S8 | **Provider pricing tier** | Haiku 5.5 costs 5× more per token above 100k prompt tokens; a long "cheap" session silently crosses the tier [SOURCES §2] | Cheap-model cost per task jumps on long tasks only | Router chose the wrong model | Ban the cheap model |
 
 ---
 
@@ -352,9 +354,12 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | 12-08 | Prettier formats code only, not `*.md` | Hand-edited docs keep their table layout |
 | 12-08 | Pi container: pinned node 22.23.1 + Pi 1.8.0, non-root, caps dropped, works in git-ignored `.sandbox/`, router `src/` mounted read-only | BRIEF container rule; Pi docs containerization.md; Pi must never edit our code or see `.env` |
 | 12-08 | The user commits and pushes; Claude only prepares changes + commit message | User rule |
+| 12-08 | Cost estimator takes cache read/write multipliers **per model** (and per price tier), never one global ratio | SOURCES M6, M7, M10: reads range 0.025×–0.1×, writes 0×–2.5×; Haiku 5.5 and OpenAI have long-context tiers |
+| 12-08 | Effort changes are priced like a possible cache break until E4 shows otherwise | SOURCES M12–M14: both providers say effort or thinking changes can invalidate caches |
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (h)**: T06 done: `interim/SOURCES.md` written from Anthropic, OpenAI and OpenRouter docs (read 12-08). Findings: brief's 0.05×/1.25× holds for Opus/Sonnet 5.5 only; effort changes can break caches; OpenAI pre-5.6 has no write premium; OpenRouter sticky fallback silently resets caches. Added scenarios S7, S8.
 - **12-08 (g)**: T04 done: image `pi-router-dev:1.8.0` (689 MB) built and verified. Disk risk resolved (184 GB free).
 - **12-08 (f)**: T03 done: strict TS 6.0.3, vitest 5.1.2, eslint 10.16 + typescript-eslint 8.75 (strictTypeChecked), prettier 3.10.2, @types/node 22; all pinned exact. Repo recreated earlier to clear the stale contributor cache.
 - **12-08 (e)**: Public repo created: github.com/tedy21/pi-cache-aware-router (main pushed). Rule from user: no AI attribution in commits/PRs.

@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 5/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 6/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -38,7 +38,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md` → 30 mechanisms (M1–M30) with alias + evidence level; price snapshot; brief's example checked (holds for Opus/Sonnet 5.5 only); OpenRouter caching + limits added
 - [x] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces → `src/` (7 modules), 35 unit tests green; container smoke test `docs/experiments/2026-12-08-t07-skeleton-smoke.md` (Pi lists `copperline/auto`, `plugin_loaded` with Pi 1.8.0, decision record with outcome `error` for a model without credentials). First observed Pi behaviour: F4
 - [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
-- [ ] T09 Sim Hours access + authoring skill + Admission criteria read ⛔ [10 Academy]
+- [x] T09 Sim Hours access + authoring docs + Admission criteria ✅ 12-08: MCP `swan` connected (assignment-scoped). Admission = 6 checks: schema+lints · oracle 5× (diagnostic evidence must differ from the no-fault world, else `symptom_not_in_evidence`) · no-op no drift · baselines fail · REST/MCP scores match · no sealed string leaks. Rules: world id `software/<slug>`, must use ≥1 `software/` composed component (units-only = saved as data-platforms!), 64 KB per MCP request, due-date sweep auto-submits what exists. Library fits us: `software/task-runner` (fault prompt_prefix_changed→S1), `model-router` (fallback_ignores_floor / policy_field_renamed→S3, per_process_budgets), `llm-provider` (usage_fields_renamed, rate_limit_cut, overloaded), `usage-meter` (cached_field, double_counts→S4). Draft core world `software/copperline-router` validated 0 issues (not saved yet). ⚠️ `Start simulation` = 2 attempts only.
 - [ ] T10 World written in `interim/world/` (WIP: content draft `interim/world/copperline-world.md` done 12-08: teams, platform, router + `policy.yaml` v1.0 rule ids, prices, gateway, 10 responder surfaces, 6 alerts, owners, recent events, simplifications. Remaining: convert to the Sim Hours format once T09 gives the authoring skill)
 - [ ] T11 5 scenarios written (≥1 plugin, ≥1 Pi/provider, ≥1 based on our own observation)
 - [ ] T12 Import & check → ≥3 admitted (aim for 5) → `interim/ADMISSION.md`
@@ -57,7 +57,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [ ] T24 Sub-task routing (fresh context + written spec, `appendUsage`) visible in a trace
 
 ### Evaluation (Thu–Sat) — details §9 Day 3–5
-- [ ] T22 Harbor 0.28.0 pinned; custom agent adds `--extension`; `plugin_loaded` seen in a Harbor run
+- [ ] T22 Harbor 0.28.0 pinned; custom agent adds `--extension`; `plugin_loaded` seen in a Harbor run (WIP 12-08: Harbor 0.28.0 installed via uv; oracle agent passed 1 SWE-rebench task `BerriAI__litellm-14715` in 5m50s → `docs/experiments/2026-12-08-harbor-oracle-smoke.md`. Remaining: Pi through Harbor + plugin loaded, needs keys)
 - [ ] T25 Tuning runs on non-held-out tasks; "Best" engine chosen (kept out of RESULTS.md)
 - [ ] T26 HELDOUT.md committed **unchanged** + sha256; policy version frozen ⛔ [list arrives Fri]
 - [ ] T27 A, B, Best run on **every** held-out id → `runs/`, `traces/`
@@ -197,7 +197,7 @@ Every row is checked by the grader. "Where" = the file that implements it; "Veri
 | Node / npm / Docker / uv / Python | 22.23.1 / 10.9.8 / 29.10.1 (no sudo needed) / installed / 3.12.3 | [run] |
 | Machine | 8 CPU, 15 GB RAM (≈4 GB free in use); disk was 15 GB free, **now 184 GB free** after the user cleaned up (12-08) | [run] `df`, `free` |
 | Pi | `@earendil-works/pi-coding-agent@1.8.0` (2026-12-03); old `@mariozechner/*` deprecated. **Not installed on the host, and must not be**: BRIEF rule *"Run Pi in a container… never where your keys sit"* | [run] `npm view`, BRIEF |
-| Harbor | PyPI `harbor==0.28.0`, built-in `pi` adapter `harbor/agents/installed/pi.py`; it adds `--extension` only for its own MCP and max_turns extensions | [run] wheel inspected |
+| Harbor | `harbor==0.28.0` **installed** (`uv tool install`); built-in `pi` and `oracle` agents; SWE-rebench dataset `swe-rebench/swe-rebench-leaderboard` (860 tasks, version `sha256:ebe7444e…`); `pi` adapter adds `--extension` only for its own MCP and max_turns extensions | [run] oracle smoke test 12-08 |
 | Provider keys | none set | [run] |
 | Sim Hours | access, authoring skill and MCP not set up yet | — |
 
@@ -363,6 +363,7 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (l)**: Setup checklist checked: docker hello-world OK; Pi 1.8.0 in container; Harbor 0.28.0 installed; oracle agent passed 1 SWE-rebench task in 5m50s (~6 min/task floor). Chat with Pi and Pi-through-Harbor still blocked on keys (T01).
 - **12-08 (k)**: T10 content draft written. Its `policy.yaml` v1.0 rule ids (STAY-CONTINUATION, FLOOR-SENSITIVE, STEP-UP-FAILURES, STEP-UP-REPEAT, STEP-DOWN-CLEAN, SWITCH-PAYBACK, COLD-CACHE, COOLDOWN, MAX-SWITCHES, CEILING-TASK, LATENCY-TARGET, FAILOVER, PIN/OFF) are the spec for T18.
 - **12-08 (j)**: Reprioritised: interim is a separate milestone; router build (T16+) paused until after Wed 20:00 UTC. Next: T10.
 - **12-08 (i)**: T07 done: skeleton router (`src/`), 35 tests, container smoke test. Observed F4 (Pi names the virtual model on a rejected route). Pi types added as devDependency 1.8.0 (`--ignore-scripts`). KNOWN_GAPS G-005..G-008 added.

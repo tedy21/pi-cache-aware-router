@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 6/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 7/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -39,7 +39,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces → `src/` (7 modules), 35 unit tests green; container smoke test `docs/experiments/2026-12-08-t07-skeleton-smoke.md` (Pi lists `copperline/auto`, `plugin_loaded` with Pi 1.8.0, decision record with outcome `error` for a model without credentials). First observed Pi behaviour: F4
 - [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
 - [x] T09 Sim Hours access + authoring docs + Admission criteria ✅ 12-08: MCP `swan` connected (assignment-scoped). Admission = 6 checks: schema+lints · oracle 5× (diagnostic evidence must differ from the no-fault world, else `symptom_not_in_evidence`) · no-op no drift · baselines fail · REST/MCP scores match · no sealed string leaks. Rules: world id `software/<slug>`, must use ≥1 `software/` composed component (units-only = saved as data-platforms!), 64 KB per MCP request, due-date sweep auto-submits what exists. Library fits us: `software/task-runner` (fault prompt_prefix_changed→S1), `model-router` (fallback_ignores_floor / policy_field_renamed→S3, per_process_budgets), `llm-provider` (usage_fields_renamed, rate_limit_cut, overloaded), `usage-meter` (cached_field, double_counts→S4). Draft core world `software/copperline-router` validated 0 issues (not saved yet). ⚠️ `Start simulation` = 2 attempts only.
-- [ ] T10 World written in `interim/world/` (WIP: content draft `interim/world/copperline-world.md` done 12-08: teams, platform, router + `policy.yaml` v1.0 rule ids, prices, gateway, 10 responder surfaces, 6 alerts, owners, recent events, simplifications. Remaining: convert to the Sim Hours format once T09 gives the authoring skill)
+- [x] T10 World saved on Sim Hours ✅ 12-08: `software/copperline-router` v0.1.0, hash `sha256:434b3142cee4c5a777f945a9e73fd6e92d260c504fdbbd3d4d42ef207e5bc5aa`, stored as world.v2, 0 issues, 0 warnings (strict validate, exact published pins). 11 components (8 `software/` composed + 3 units), 5 connectors. Model ids + prices cross-checked against SOURCES §2 and Pi 1.8.0 catalog (`pi-ai/dist/providers/data/{anthropic,openai}.json`). Config copy: `interim/world/copperline-router.world.json`. Not submitted/published (draft only).
 - [ ] T11 5 scenarios written (≥1 plugin, ≥1 Pi/provider, ≥1 based on our own observation)
 - [ ] T12 Import & check → ≥3 admitted (aim for 5) → `interim/ADMISSION.md`
 - [ ] T13 Plays (ours + baseline agent) → `interim/PLAYS.md`

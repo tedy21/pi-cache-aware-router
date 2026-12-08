@@ -26,6 +26,16 @@ scripts/pi-docker.sh              # interactive Pi; working folder is ./.sandbox
 
 Keys are read from `./.env` (copy `.env.example`); if the file is missing, Pi starts with no credentials.
 
+## Try the router (skeleton, T07)
+
+The router is the virtual model `copperline/auto`. For now it never switches: it starts on `ROUTER_DEFAULT_MODEL` and then stays on the model that answered last, writing one JSONL record per decision.
+
+```bash
+ROUTER_DEFAULT_MODEL=anthropic/claude-opus-5-5 \
+  scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"
+# traces: .sandbox/.router/traces/<session-id>.jsonl   (override with ROUTER_TRACE_DIR)
+```
+
 ## Safety
 
 Pi has no permission prompts, and extensions run with full access to the machine. **Pi runs only inside the Docker container** (`scripts/pi-docker.sh`):
@@ -41,9 +51,12 @@ Pi has no permission prompts, and extensions run with full access to the machine
 |---|---|
 | `plan.md` | Living plan and master checklist |
 | `KNOWN_GAPS.md` | Every known gap or limitation |
+| `src/` | Router extension; only `src/index.ts` touches Pi |
+| `test/` | Unit tests (`npm test`) |
+| `docs/experiments/` | Logs of what we observed in our own runs |
 | `interim/` | Interim submission: Sim Hours world, scenarios, sources (to come) |
 | `PREDICTIONS.md` | Failure predictions, frozen at the interim deadline (to come) |
 
 ## Credits
 
-None yet. Any forked code (for example from `pi-jev-router` or Pi's `examples/extensions/subagent`) will be credited here, with our own parts marked.
+No code is copied so far. We read Pi's example router `examples/extensions/jev-router.ts` (Pi 1.8.0, MIT) to learn the `registerVirtualModel` / `route()` contract; all code in `src/` is ours. Forked code, if any, will be credited here with our own parts marked.

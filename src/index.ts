@@ -1,7 +1,122 @@
 /**
- * Pi extension entry point for the cache-aware router.
+ * Pi extension entry point: wiring only. All decisions live in the Pi-free core (session.ts and
+ * the modules it uses), so they can be unit-tested without Pi.
  *
- * Wiring only: this file will connect Pi's events and the virtual-model `route()` hook
- * to the pure routing core (engines, policy, cost estimator, traces). Implemented in T07.
+ * Registers the virtual model `copperline/auto`. Pi calls its route() before EVERY model request
+ * (docs/virtual-models.md); the router answers with a physical model and thinking level.
+ *
+ * The plugin never edits Pi's context or provider request (no `context` or
+ * `before_provider_request` handlers): Pi's context management stays untouched (BRIEF R5).
  */
-export {};
+import { join } from "node:path";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
+import { loadConfig } from "./config";
+import type { AssistantResult } from "./session";
+import { RouterSession } from "./session";
+import { SKELETON_ENGINE_NAME } from "./skeleton";
+import { JsonlFileSink } from "./trace/writer";
+import type { RouteInput } from "./types";
+import { formatModel } from "./types";
+import { ROUTER_VERSION } from "./version";
+
+export const VIRTUAL_PROVIDER = "copperline";
+export const VIRTUAL_ID = "auto";
+
+export default function copperlineRouter(pi: ExtensionAPI): void {
+  const config = loadConfig(process.env, process.cwd());
+  let session: RouterSession | null = null;
+
+  /** One RouterSession per Pi session; a new session id flushes the old one first. */
+  async function sessionFor(ctx: ExtensionContext): Promise<RouterSession> {
+    const sessionId = ctx.sessionManager.getSessionId();
+    if (session?.sessionId === sessionId) return session;
+    await session?.close();
+    session = new RouterSession(sessionId, {
+      sink: new JsonlFileSink(join(config.traceDir, `${sessionId}.jsonl`)),
+      now: () => Date.now(),
+      defaultModel: config.defaultModel,
+    });
+    return session;
+  }
+
+  /** Trace failures must be visible, never swallowed: evidence for every number depends on them. */
+  function reportTraceFailure(ctx: ExtensionContext, error: unknown): void {
+    const text = `copperline router: trace write failed: ${error instanceof Error ? error.message : String(error)}`;
+    if (ctx.hasUI) ctx.ui.notify(text, "error");
+    else process.stderr.write(`${text}\n`);
+  }
+
+  pi.on("session_start", async (_event, ctx) => {
+    const current = await sessionFor(ctx);
+    await current
+      .pluginLoaded({
+        routerVersion: ROUTER_VERSION,
+        piVersion: PI_VERSION,
+        engine: SKELETON_ENGINE_NAME,
+        defaultModel: config.defaultModel,
+      })
+      .catch((error: unknown) => {
+        reportTraceFailure(ctx, error);
+      });
+  });
+
+  pi.registerVirtualModel({
+    provider: VIRTUAL_PROVIDER,
+    id: VIRTUAL_ID,
+    name: "Copperline Auto (router)",
+    thinkingLevels: ["off", "low", "medium", "high"],
+    async route(request, ctx) {
+      const current = await sessionFor(ctx);
+      const input: Omit<RouteInput, "secondsSinceLastRequestStart"> = {
+        reason: request.reason,
+        requestedThinkingLevel: request.thinkingLevel,
+        previous:
+          request.previous === undefined
+            ? null
+            : {
+                model: { provider: request.previous.model.provider, id: request.previous.model.id },
+                thinkingLevel: request.previous.thinkingLevel ?? null,
+              },
+        contextTokens: ctx.getContextUsage()?.tokens ?? null,
+        messageCount: request.messages.length,
+      };
+
+      // Throws (after recording route_failed) when no decision is possible. Pi then ends the
+      // request with an error: a loud failure, never a silent fallback to some other model.
+      const decision = await current.decide(input);
+      const model = ctx.modelRegistry.find(decision.model.provider, decision.model.id);
+      if (model === undefined) {
+        const error = new Error(
+          `copperline/auto chose ${formatModel(decision.model)}, which is not in Pi's model catalog.`,
+        );
+        await current.routeFailed(error);
+        throw error;
+      }
+      return { model, thinkingLevel: decision.thinkingLevel };
+    },
+  });
+
+  pi.on("message_end", async (event, ctx) => {
+    const message = event.message;
+    if (message.role !== "assistant" || session === null) return;
+    const result: AssistantResult = {
+      provider: message.provider,
+      model: message.model,
+      thinkingLevel: message.thinkingLevel,
+      stopReason: message.stopReason,
+      errorMessage: message.errorMessage,
+      usage: message.usage,
+    };
+    await session.complete(result).catch((error: unknown) => {
+      reportTraceFailure(ctx, error);
+    });
+  });
+
+  pi.on("session_shutdown", async (_event, ctx) => {
+    await session?.close().catch((error: unknown) => {
+      reportTraceFailure(ctx, error);
+    });
+    session = null;
+  });
+}

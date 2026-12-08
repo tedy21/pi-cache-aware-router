@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 4/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 5/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -35,7 +35,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [x] T04 Dockerfile with Pi 1.8.0; `docker run … pi --version` = 1.8.0 → `docker/Dockerfile`, `scripts/pi-docker.sh`; verified: version 1.8.0, user `node` (uid 1000), CapEff 0, 0 key-like env vars without `.env`, `src` mount read-only, repo `.env` not visible
 - [ ] T05 One real Pi call per provider in the container; usage has cache fields ⛔ [T01]
 - [x] T06 Caching docs (Anthropic, OpenAI) → TTL, read/write multipliers, min tokens in `interim/SOURCES.md` → 30 mechanisms (M1–M30) with alias + evidence level; price snapshot; brief's example checked (holds for Opus/Sonnet 5.5 only); OpenRouter caching + limits added
-- [ ] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces
+- [x] T07 Skeleton router `copperline/auto` loads in the container; writes `plugin_loaded` + decision traces → `src/` (7 modules), 35 unit tests green; container smoke test `docs/experiments/2026-12-08-t07-skeleton-smoke.md` (Pi lists `copperline/auto`, `plugin_loaded` with Pi 1.8.0, decision record with outcome `error` for a model without credentials). First observed Pi behaviour: F4
 - [ ] T08 Experiments E1–E4 run and logged in `docs/experiments/` ⛔ [T05]
 - [ ] T09 Sim Hours access + authoring skill + Admission criteria read ⛔ [10 Academy]
 - [ ] T10 World written in `interim/world/`
@@ -83,7 +83,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [ ] R9 Pi + Harbor + adapter pinned; next-call model-change test recorded; plugin seen in Harbor trace
 
 ### Experiments — details §7
-- [ ] E1 Model change takes effect at next LLM call?
+- [ ] E1 Model change takes effect at next LLM call? (WIP: `route()` confirmed to run before a request; next-call timing needs keys)
 - [ ] E2 What a switch loses (cache, thinking blocks)
 - [ ] E3 Compaction resets cache?
 - [ ] E4 Effort change keeps cache?
@@ -356,9 +356,13 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | 12-08 | The user commits and pushes; Claude only prepares changes + commit message | User rule |
 | 12-08 | Cost estimator takes cache read/write multipliers **per model** (and per price tier), never one global ratio | SOURCES M6, M7, M10: reads range 0.025×–0.1×, writes 0×–2.5×; Haiku 5.5 and OpenAI have long-context tiers |
 | 12-08 | Effort changes are priced like a possible cache break until E4 shows otherwise | SOURCES M12–M14: both providers say effort or thinking changes can invalidate caches |
+| 12-08 | One trace record per decision, written when its response ends (or as `no_response_observed` / `route_failed`) | BRIEF R8 asks for one record holding inputs, rule, estimates and actual usage; usage only exists after the response |
+| 12-08 | Traces hold no prompt or message text, only counts and model ids | Safe to commit (D6); no rule can depend on raw task text (R1) |
+| 12-08 | Skeleton config from env vars (`ROUTER_DEFAULT_MODEL`, `ROUTER_TRACE_DIR`) until the policy file (T16) | Smallest thing that works; no default model means a loud route failure, never a silent fallback |
 
 ## 13. Log
 - **12-08 (a)**: Discovery: repo empty, Pi 1.8.0 docs read, Harbor `pi` adapter found.
+- **12-08 (i)**: T07 done: skeleton router (`src/`), 35 tests, container smoke test. Observed F4 (Pi names the virtual model on a rejected route). Pi types added as devDependency 1.8.0 (`--ignore-scripts`). KNOWN_GAPS G-005..G-008 added.
 - **12-08 (h)**: T06 done: `interim/SOURCES.md` written from Anthropic, OpenAI and OpenRouter docs (read 12-08). Findings: brief's 0.05×/1.25× holds for Opus/Sonnet 5.5 only; effort changes can break caches; OpenAI pre-5.6 has no write premium; OpenRouter sticky fallback silently resets caches. Added scenarios S7, S8.
 - **12-08 (g)**: T04 done: image `pi-router-dev:1.8.0` (689 MB) built and verified. Disk risk resolved (184 GB free).
 - **12-08 (f)**: T03 done: strict TS 6.0.3, vitest 5.1.2, eslint 10.16 + typescript-eslint 8.75 (strictTypeChecked), prettier 3.10.2, @types/node 22; all pinned exact. Repo recreated earlier to clear the stale contributor cache.

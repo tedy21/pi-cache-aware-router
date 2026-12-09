@@ -1,8 +1,8 @@
-# S1 "The cache that stopped hitting" v2.0.5 (public half) on world software/copperline-router v0.2.0.
+# S1 "The cache that stopped hitting" v2.0.6 (public half) on world software/copperline-router v0.2.0.
 # Virtual t=0 is 11:00 on Tue 8 Dec 2026. Key limit 120/min from t=0; 13:05 daily review sweep enqueues
 # ~1,000 tasks (t=7500000); 13:10 dispatch scaled from 1 to 4 processes to clear it (t=7800000); page 15:00 (t=14400000); follow-up 15:30 (t=16200000); end 16:30.
 id: cache-stopped-hitting
-version: 2.0.5
+version: 2.0.6
 world: {id: software/copperline-router, version: 0.2.0}
 title: The cache that stopped hitting
 clock_origin: "2026-12-08T11:00:00Z"

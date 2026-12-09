@@ -18,20 +18,21 @@ Committed for the interim on **2026-12-09**. The final scores this file **as com
 - no provider keys yet (plan T01);
 - one observed run, the T07 smoke test (`docs/experiments/2026-12-08-t07-skeleton-smoke.md`, findings F1–F4).
 
-| Scenario | Event measured in our own runs | p |
+| Scenario (Sim Hours admission, 2026-12-09) | Event measured in our own runs | p |
 |---|---|---|
-| S1 (planned, not built): parallel sessions exceed a shared provider rate limit | A rate-limit error on one session while another session was active in the same minute | **0.40** |
-| S3 `review-on-the-cheap` v2.0.0 (in admission) | A request routed below its configured floor because our policy loader filled a default for a renamed key | **0.10** |
-| S4 (planned; mechanism unresolved) | One response's usage counted twice in our cost totals | **0.05** |
+| S1 `cache-stopped-hitting` (**not admitted**, see `interim/ADMISSION.md`) | A rate-limit error on one session while another session was active in the same minute | **0.40** |
+| S3 `review-on-the-cheap` v2.0.0 (admitted) | A request routed below its configured floor because our policy loader filled a default for a renamed key | **0.10** |
+| S4 `key-that-stayed-behind` v1.0.2 (admitted) | A provider refuses a key that worked earlier in the same session | **0.10** |
+| S5 `long-prompts-dead-letters` v1.0.0 (admitted) | A provider refuses a request because it is too large | **0.30** |
+| `routing-doesnt-pay` v2.0.0 (admitted) | A cache setting read as its default after a rename, so warm calls lose the cached-input discount | **0.05** |
 
-S1 and S4 are not built yet, and S4's scenario mechanism is unresolved (see SOURCES §5). If either scenario's mechanism changes before the interim commit, its row is rewritten for the new mechanism **before** that commit, never after.
-
+S1 is kept with its probability: it did not pass admission, so it is not graded as a scenario, but the failure it describes is still a real risk for our runs. S4's row was rewritten for its final mechanism (a credential kept after rotation) before this commit; the earlier S4 idea (usage counted twice) was never built.
 ---
 
-## S1: rate-limit errors under parallel sessions (p = 0.40)
+## S1: rate-limit errors under parallel sessions (p = 0.40) · scenario not admitted
 
 **Scenario vs our runs.**
-- *Scenario (planned):* in Copperline, each dispatch process limits only its own requests, so together they pass the provider's shared limit.
+- *Scenario (not admitted):* in Copperline, each dispatch process limits only its own requests, so together they pass the provider's shared limit. Five versions failed admission; the last two because the fault changed no evidence compared with a healthy world (`interim/ADMISSION.md`).
 - *Our runs:* the same pressure on our Pi sessions, which share one provider account.
 
 **Test.** A decision record meets the Test when both hold:
@@ -49,7 +50,7 @@ A 429 that Pi retries successfully on its own leaves no error record, so it does
   - OpenRouter free models allow 20 requests per minute (SOURCES M30, M33, M34).
 
 **Why it might not:**
-- The provider pool is not decided yet (T01). On a paid Anthropic Start tier, Haiku 5.5 allows 4,000 requests per minute (SOURCES M33). Three agents would not come near that.
+- The provider pool is not final (T01). The recommendation (`docs/MODEL_CHOICE.md`) is free tiers: OpenRouter `:free` at 20 requests per minute and 50 a day, which makes this more likely, not less. On a paid Anthropic Start tier, Haiku 5.5 allows 4,000 requests per minute (SOURCES M33).
 - Whether Pi retries a 429 on its own has not been checked.
 
 **How the number is built** (our judgement, not measured):
@@ -84,31 +85,55 @@ Today's decision records hold no tier or floor fields (the engine is `skeleton-s
 - T16 is a *"config loader with schema validation"*, and its definition of done is *"Invalid config rejected with a clear error (tests)"*. A renamed key fails validation only if the schema also rejects unknown keys or requires the renamed one. That is planned but not yet built, which is why the number is 0.10 and not lower.
 - Floors may not be implemented this week at all (see the Test).
 
-## S4: usage counted twice (p = 0.05)
+## S4: a key refused after it worked (p = 0.10)
 
 **Scenario vs our runs.**
-- *Scenario:* not built, and its Sim Hours mechanism is **unresolved**. The candidate (`webhook-duplicate-delivery`) has no verified source and no confirmed repair path (SOURCES §5).
-- *Our runs:* there are no webhooks in our pipeline. The matching failure is the same model response counted twice in our own cost totals.
+- *Scenario (admitted, v1.0.2):* Copperline rotates the team provider key at 13:10. The dispatch loop read the key at start-up and keeps the old one, so the provider refuses every call; Pi's error names `copperline/auto`, which makes the router look guilty (the decoy). Restarting dispatch fixes it.
+- *Our runs:* Pi reads provider keys from environment variables when the container starts (`scripts/pi-docker.sh`, `--env-file`). A key that is revoked, rotated or disabled while a session runs stays in that process until it restarts.
 
-**Test.** Either of these:
-- two decision records with the same `sessionId` and `seq`;
-- a cost total in RESULTS larger than the sum of `actual` over distinct (`sessionId`, `seq`) decision records for the same runs.
+**Test.** A decision record with `outcome` `"error"` whose `error` text contains `401`, `403`, `unauthorized`, `invalid api key` or `permission denied` (case-insensitive), for a provider that has a `"completed"` record earlier in the same `sessionId`. A key that never worked does not count.
+
+**Why it could happen:**
+- We observed both halves of this pattern ourselves. F3: a missing credential ends the request with an error and our router records it with no silent fallback. F4: Pi's error names the virtual model `copperline/auto`, not the provider, so the first reading blames the router (`docs/experiments/2026-12-08-t07-skeleton-smoke.md`).
+- Free-tier keys can be disabled or regenerated by us mid-week (for example a second Gemini project key, `docs/MODEL_CHOICE.md` §2), and a long Harbor run would keep the old one.
 
 **Why it probably won't:**
-- **Usage is attached once per decision.** `Session.complete()` (`src/session.ts`) takes the pending decision, sets `pending = null`, then writes one record. A second completion finds no pending decision and returns without writing anything (the early `return` at `src/session.ts:99`).
-- `seq` increases on every `route()` call, so a retry gets its own record, not a copy.
-- Reasoning tokens are stored as `reasoningSubsetOfOutput`, not added on top of `output`, because Pi already includes them in `output` (SOURCES M21).
+- We do not plan to rotate keys during runs, and each Harbor task starts a fresh container, which reads the current `.env`.
+- A refused request on a free tier is far more likely to be a 429 (S1) than a 401/403.
 
-**Why it might:**
-- The results script (T28) is not written yet.
-- The same response's usage is in two places: our decision record (`actual`) and Pi's own session file (SOURCES M21). A results script that adds the two sources together, rather than picking one, would count each response twice.
-- Pi's cache-warming entries (SOURCES M22) are real spend, not duplicates, so including them does **not** meet the Test.
+## S5: a request too large for the provider (p = 0.30)
 
+**Scenario vs our runs.**
+- *Scenario (admitted):* after release r15 the router sends large summarize tasks to the economy model; the provider refuses them every time (`400 prompt is too long`), and after three attempts they sit dead in the queue.
+- *Our runs:* the same refusal on a real request: our router picks a model whose limit the request exceeds.
+
+**Test.** A decision record with `outcome` `"error"` whose `error` text contains `413`, `too long`, `too large`, `context length` or `request too big` (case-insensitive).
+
+**Why it could happen:**
+- Pi's first request is about 33,000 tokens and SWE-rebench sessions grow from there (the program's free-keys note, 8 Dec 2026, observed a 38,046-token opening request).
+- That note lists 413 "request too big for the free limit" as a common error on free tiers, and our recommended pool is free tiers (`docs/MODEL_CHOICE.md`).
+- Our plugin does not check request size against a model's limit before routing (`src/` has no such check).
+
+**Why it might not:**
+- Both recommended models list 1,000,000-token context windows in Pi 1.8.0's catalog, far above a 33,000-token request.
+- A free-tier size limit, if any, may show up as a 429 (rate) rather than a 413, which this Test does not count.
 ---
 
-## The spread
-- **S1 is the most likely (0.40).** It needs no bug of ours, only parallel runs and a low shared limit, and our plugin has no defence against it.
-- **S3 (0.10) needs a mistake that today's code already guards against,** in a feature (floors from a policy file) that may not exist this week.
-- **S4 (0.05) needs a bug in code written to prevent it,** or a results script that mixes two usage sources.
+## `routing-doesnt-pay`: cache setting lost to a renamed key (p = 0.05)
 
-If T01 picks a paid tier with high limits before the held-out runs, S1 becomes much less likely. This file still keeps 0.40, because it is scored as committed.
+**Scenario vs our runs.**
+- *Scenario (admitted):* the intake moves to task schema v2, which renames the session's prompt-cache key; dispatch still decodes v1, so requests go out with no cache key and lose the cached-input discount. Spend jumps and routing gets the blame (the decoy).
+- *Our runs:* our plugin sets no cache key; Pi does. The matching failure is a cache-related setting in our configuration (for example a Pi cache-retention setting, or a session id we pass) renamed and silently read as its default.
+
+**Test.** Both: (a) decision records on the same model, less than 5 minutes apart, where the later one reports `cacheRead` = 0 although the earlier one reported `cacheRead` > 0; and (b) a diff at that commit shows a cache-related configuration key renamed and read as its default. Cache misses without (b) do not count: Gemini caching is implicit and not guaranteed (`docs/MODEL_CHOICE.md`).
+
+**Why it probably won't:** the same reasons as S3. Our configuration fails loudly on a missing value (`src/config.ts`, F3), and our plugin has no cache configuration of its own today.
+
+## The spread
+- **S1 is the most likely (0.40).** It needs no bug of ours, only parallel runs and a low shared limit (free tiers make the limit lower), and our plugin has no defence against it.
+- **S5 (0.30) needs only one large request on a free tier,** and our plugin does not check request size before routing.
+- **S4 (0.10) needs a key to stop working mid-session,** which we do not plan but have seen the shape of (F3, F4).
+- **S3 (0.10) needs a mistake that today's code already guards against,** in a feature (floors from a policy file) that may not exist this week.
+- **`routing-doesnt-pay` (0.05) needs the same kind of mistake in configuration we do not have yet.**
+
+If T01 picks a paid tier with high limits before the held-out runs, S1 and S5 become much less likely. This file still keeps their numbers, because it is scored as committed.

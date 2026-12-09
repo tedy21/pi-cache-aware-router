@@ -43,3 +43,4 @@ jobs/
 # Sim Hours sealed halves: never publish (skill rule); kept locally, sent only to the engine
 interim/world/scenarios/*/sealed/
 *.sealed.zip
+interim/world/v0.2.0/scenarios/*/sealed/

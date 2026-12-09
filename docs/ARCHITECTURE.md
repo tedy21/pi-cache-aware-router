@@ -51,7 +51,7 @@ One JSONL record per decision in `traces/<session>.jsonl` (R8): engine inputs an
 ## 5. Keys stay out of the repo
 - Keys live only in `.env` (git-ignored; `.env.example` holds names, never values). `scripts/pi-docker.sh` passes them with `--env-file`. They are never exported in the host shell, and Pi never runs on the host [run, T04].
 - Extra keys are extra Pi providers in `models.json` with `apiKey: "$GEMINI_API_KEY_P2"` (environment interpolation [doc]), so the file holds no secret.
-- Traces record key *aliases* only. Gate G7 before each submission: `git log -p | grep -iE "AIza|sk-or-"` must be empty.
+- Traces record key *aliases* only. Gate G7 before each submission: `git log -p | grep -E "AIza[0-9A-Za-z_-]{35}|sk-or-v1-[0-9a-f]{20,}"` must be empty (it matches real key shapes, so this line does not match itself).
 
 ## 6. Testing on real coding work, not only a smoke task
 1. **Unit**: one test per policy rule, per signal, and per error row in section 2. Fake provider errors (413/429/503) drive the health ledger.

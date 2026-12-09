@@ -1,12 +1,12 @@
 # SOURCES: where each mechanism comes from
 
-Every mechanism used in the world, the scenarios and the router is listed here with its source **alias** (full references at the end). All pages were read on **2026-12-08**. Prices change often; the numbers below are a snapshot from that date.
+Every mechanism used in the world, the scenarios and the router is listed here with its source **alias** (full references at the end). Pages in §1.1–1.6 were read on **2026-12-08**; §1.7 on **2026-12-09**. Prices change often; the numbers below are a snapshot from that date. **§5 maps each scenario to its mechanism and source; §6 separates sourced facts from simulated data.**
 
 **Evidence levels**
 - **[verbatim]**: quoted from the page as fetched.
 - **[page-summary]**: from a part of the page that the fetch tool returned only in summary. Plausible but not quoted; it must be confirmed before a graded claim rests on it.
 - **[brief]**: stated in the TRP2 Week 1 brief.
-- **[observed]**: seen in our own runs (log in `docs/experiments/`). *None yet: waits on provider access (plan.md T01, T08).*
+- **[observed]**: seen in our own runs (log in `docs/experiments/`). So far: F1–F4 from the T07 container smoke test (`docs/experiments/2026-12-08-t07-skeleton-smoke.md`, no provider keys). Observations that need real model responses wait on provider access (plan.md T01, T08).
 
 ---
 
@@ -25,7 +25,7 @@ Every mechanism used in the world, the scenarios and the router is listed here w
 | # | Mechanism | Source | Level |
 |---|---|---|---|
 | M5 | Anthropic cache **write**: 1.25× base input (5-minute), 2× (1-hour) | Prompt caching prices A | verbatim |
-| M6 | Anthropic cache **read**: *"0.1x base input price on most models"*; **0.05× on Opus 5.5 and Sonnet 5.5**; 0.025× on Fable 5.1/5.2 and Mythos 5.1/5.2 | Prompt caching prices A | verbatim |
+| M6 | Anthropic cache **read**: *"Cache hits and refreshes on Claude Opus 5.5 and Claude Sonnet 5.5 are priced at 0.05x the base input price."* Fable 5.1/5.2 and Mythos 5.1/5.2: 0.025×. *"All other models use the standard 0.1x multiplier."* (Quote re-checked 2026-12-09; the 12-08 wording "0.1x base input price on most models" is no longer on the page. The multipliers are unchanged.) | Prompt caching prices A | verbatim |
 | M7 | OpenAI GPT-5.6 and later: write 1.25× (`30m`) or 2.5× (`12h`); read *"0.1× the ordinary input rate on most of these models and 0.05× on GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, and GPT-6.1 Terra"* | Prompt caching prices B | verbatim |
 | M8 | OpenAI models **before** GPT-5.6: *"No additional cache-write charge"*; cached-input rate is model-dependent (see §2) | Prompt caching prices B | verbatim |
 | M9 | OpenAI cache-write pricing *"is not an additive fee: input tokens use the uncached-input, cached-input, or cache-write rate."* Each input token is billed at exactly one of the three rates. | Prompt caching prices B | verbatim |
@@ -67,6 +67,15 @@ Every mechanism used in the world, the scenarios and the router is listed here w
 | M28 | OpenRouter Anthropic caching needs `cache_control` (top-level automatic or per block, max 4 breakpoints); OpenAI caching is automatic | OpenRouter caching | verbatim |
 | M29 | OpenRouter reports `usage.prompt_tokens_details.cached_tokens` and `cache_write_tokens`, plus `cache_discount`; *"A cancelled stream usually does not get the cache discount."* | OpenRouter caching | verbatim |
 | M30 | Free models (`:free`): 20 requests/min; 50/day with under 10 credits purchased, 1,000/day with at least 10 | OpenRouter limits | verbatim |
+
+### 1.7 Scenario mechanisms outside caching (read 2026-12-09)
+| # | Mechanism | Source | Level |
+|---|---|---|---|
+| M31 | Fields are matched **by name**: *"fields are matched by name."* A field the writer has and the reader lacks is dropped: *"the writer's value for that field is ignored."* A field the reader has, with a default, that the writer lacks is filled in: *"then the reader should use the default value from its field."* With no default: *"an error is signalled."* Together, these mean a field renamed by the writer (old name gone, new name added) is **ignored under its new name and read as the default under its old name, with no error**, whenever the reader's old field has a default. | Avro spec | verbatim (rules); derived (the rename case) |
+| M32 | The documented way to survive a rename is an alias on the **reader**: *"if data was written as a record with a field named "x" and is read as a record with a field named "y" with alias "x", then the implementation would act as though "x" were named "y" when reading."* Aliases are optional for an implementation (*"may optionally use aliases"*). Without one, M31 applies. | Avro spec | verbatim |
+| M33 | Anthropic rate limits are shared across the organization: *"Limits are set at the organization level."* They are measured in *"requests per minute (RPM), input tokens per minute (ITPM), and output tokens per minute (OTPM) for each model class."* Over a limit: *"you get a 429 error describing which rate limit was exceeded"*, and when the response carries a `retry-after` header, it gives the seconds to wait (not every 429 has one). The algorithm is a token bucket (*"continuously replenished up to your maximum limit"*). Start tier, Haiku 5.5: 4,000 RPM, 2,000,000 ITPM, 400,000 OTPM. | Anthropic rate limits | verbatim |
+| M34 | OpenRouter limits do not grow with more keys or accounts: *"Making additional accounts or API keys will not affect your rate limits, as we govern capacity globally."* Whether the limit is counted per key or per account is not stated. | OpenRouter limits | verbatim |
+| O4 | **Our observation (F4).** When Pi rejects a route itself, the error assistant message names the **virtual** model as provider/model. In our decision record (verbatim), `"chosen":{"provider":"anthropic","id":"claude-opus-5-5","thinkingLevel":"medium"}` but `"dispatched":{"provider":"copperline","model":"auto","thinkingLevel":null}`, and `error` is Pi's text *"Virtual model copperline/auto routed to anthropic/claude-opus-5-5, which has no credentials."* Pi's docs do not describe this. Seen once, with no provider keys, on Pi 1.8.0. Not yet seen for a provider-side error such as a 429. | T07 smoke test (F4) | observed |
 
 ---
 
@@ -115,7 +124,47 @@ With real prices, Opus 5.5 → Sonnet 5.5 (half price, not a fifth), 60k prefix,
 
 ---
 
-## References (all opened 2026-12-08)
+## 5. Scenario → mechanism → source
+
+The Sim Hours mechanism id is the catalog name of the fault planted in the scenario's sealed half. The row says which source shows that behaviour is real, and how closely the source fits our story.
+
+| Scenario (status 2026-12-09) | Sim Hours mechanism | Real-world behaviour it stands for | Source | Fit |
+|---|---|---|---|---|
+| **S3 `review-on-the-cheap` v2.0.0** on world v0.2.0 (in admission) | `renamed-field-read-as-default` on `router-dispatch` | Task intake publishes routing-task schema v2, which renames the field `floor` to `min_tier`. The dispatch worker still reads v1, where `floor` has the default `standard`. So the value `frontier` sent under `min_tier` is ignored, `floor` is read as `standard` with no error, and payments work runs below its floor. | M31 (rules), M32 (the alias fix) | **The source supports the modelled mechanism, not our implementation.** The Avro spec states both halves verbatim (a writer-only field is ignored; a reader field with a default that the writer lacks takes the default); the rename case is the two rules together. Copperline is fictional, and its task schema is *modelled on* this documented reader behaviour. This is **not** evidence that Copperline, Pi or our plugin uses Avro, and our plugin has no task schema (see PREDICTIONS.md, S3). The scenario's repair (move the reader to schema v2) is the plain fix; M32's alias is the alternative a responder might name. |
+| **S1** (planned; not started) | planned: `rate-limit-per-process` | Each Pi runner's router limits only its own requests. The provider's limit is shared (Anthropic: set per organization; OpenRouter: not raised by extra keys or accounts), so parallel runners together pass it and get 429s. | M33, M34, M30 | **Good for the limit** (verbatim: shared, counted per minute, 429 on excess). The "per process" part is our plugin's design: `src/` has no limiter at all (see PREDICTIONS.md). **Not observed by us:** no rate limit has been seen in our runs. O4 (F4) shows only how a Pi-rejected route appears in our decision records (`dispatched` = `copperline/auto`, `chosen` = the physical model). It is no evidence of rate limiting, and using it as background in S1 does not make S1 rest on observed behaviour. |
+| **S4** (to be rebuilt; not started) | candidate: `webhook-duplicate-delivery` on `provider-api` | Usage events reach the meter twice, so spend looks doubled. | **None verified yet.** | **Open.** No source read so far says a model provider or OpenRouter delivers usage or billing events more than once. Until one is found and quoted here, S4 must not rest on this mechanism. The supported repair path is also not yet confirmed. |
+| *Backups, not submitted:* S1 v1.0.1 `prompt_prefix_changed` | composed `software/` component | A changed system-prompt prefix breaks every prompt cache | M15, M16, M17 | Exact (verbatim cache rules). These drafts failed admission (`no_symptom_checks`), see plan.md T12. |
+| *Backup:* S3 v1.0.1 `policy_field_renamed` | composed | Policy key renamed, old key read as default | M31 | Same rule as S3 v2.0.0 |
+| *Backup:* S4 v1.0.1 `usage_fields_renamed` | composed | Usage fields renamed, so cached tokens are read as uncached | M19, M20, M21 | Exact for what the fields mean; the rename itself is our scenario |
+
+**Realism: "at least one scenario rests on behaviour you observed yourself".** No current or planned scenario meets this yet. S3 rests on documented behaviour (M31), not on ours, and adding F4 to S1 as background would not change that, because S1's root cause (a shared rate limit) is not what we observed. What we did observe is F3 (a route to a model without usable credentials ends the request with an error, with no silent fallback) and F4 (that error names `copperline/auto`, not the physical model). A scenario qualifies only if its **root cause and first symptom** are this behaviour. For example: one provider's credential stops working, every route to that model fails as in F3, and the error dashboards blame the virtual model as in F4, so the router release looks guilty (decoy). The catalog has a candidate fault (`stale-credential-cache` on a worker, with action `api.rotate_key`); its parameters, fix check and repair must be verified in the catalog before it is used. Our observation covers credentials that were **never set**, not a rotated key. A scenario on it must say that, and it remains unbuilt until verified.
+
+**Where a responder finds the evidence in the world.** Each scenario's evidence comes from components that have an owner and a card in `interim/world/v0.2.0/world.yaml`:
+- dispatch health and log: `router-dispatch`, owned by Tomas Reyes;
+- queue depth: `pi-task-queue`;
+- the change audit: `change-audit`;
+- routing and spend dashboards: `copperline-router` and `spend-meter`;
+- the price sheet and runbooks: `runbooks`, `kb-price-sheet`.
+
+The price sheet lists real prices with their date (§2).
+
+---
+
+## 6. Sourced facts vs simulated data
+
+The scenarios mix real, sourced behaviour with numbers the Sim Hours engine generates. Nothing in the world or the scenarios is a measurement from a real production system.
+
+| Kind | Examples | Status |
+|---|---|---|
+| **Sourced (real, cited)** | Cache lifetimes and price multipliers (M1–M10), what breaks a cache (M11–M18), usage fields (M19–M22), rate-limit scope and 429 behaviour (M33, M34), schema-resolution rules (M31, M32), and the price sheet in `kb-price-sheet` (§2, dated 2026-12-08) | Quoted from the documents in the references |
+| **Observed by us** | F1–F4 (T07 smoke test, Pi 1.8.0, no keys), including O4 | Logged verbatim in `docs/experiments/2026-12-08-t07-skeleton-smoke.md` |
+| **Scaled from sourced values** | World prices `premium_price: 400`, `standard_price: 200`, `economy_price: 10` are Opus 5.5 $4.00, Sonnet 5.5 $2.00 and gpt-6-luna $0.10 per million input tokens in hundredths of a dollar (×100, because the engine takes integers). `cached_price_bp: 500` is the 0.05× cache-read rate (M6, M7). `cache_ttl_min: 5` is Anthropic's default lifetime (M1). | Derived from §2 and M1/M6/M7 |
+| **Synthetic (engine-generated or invented)** | Copperline, its people, teams and times. ~900 sessions a day. Task rate (`tasks_per_min`, `rate_per_min: 24`, `batch_per_min: 60`). Queue depths, throughput, log lines, spend curves and every timestamp in a run. The schema field names `floor` and `min_tier`. The 13:10 schema change and the other audit-log rows. | Made up for the simulation; plausible, but not observed anywhere |
+| **Simplifications** (listed in `world.yaml`) | One gateway stands for the OpenRouter account in front of Anthropic and OpenAI and bills cache reads at 0.05× for every model (true for Opus/Sonnet 5.5; the economy model's real rate is 0.1×). Four runner processes stand for the Pi fleet. | Stated in the world; known differences from the real systems |
+
+---
+
+## References (§1.1–1.6 opened 2026-12-08; §1.7 sources opened 2026-12-09)
 - **Prompt caching prices A**: Anthropic, *Prompt caching*, Claude developer documentation, https://platform.claude.com/docs/en/build-with-claude/prompt-caching (redirected from docs.claude.com); and *Pricing*, https://platform.claude.com/docs/en/about-claude/pricing.
 - **Prompt caching prices B**: OpenAI, *Prompt caching*, API documentation, https://developers.openai.com/api/docs/guides/prompt-caching (redirected from platform.openai.com/docs/guides/prompt-caching); and *Pricing*, https://developers.openai.com/api/docs/pricing.
 - **OpenRouter caching**: OpenRouter, *Prompt caching*, https://openrouter.ai/docs/features/prompt-caching.
@@ -127,3 +176,7 @@ With real prices, Opus 5.5 → Sonnet 5.5 (half price, not a fifth), 60k prefix,
 - **Pi compaction**: Pi 1.8.0, `docs/compaction.md` (same package).
 - **BRIEF**: 10 Academy, *TRP2 Week 1: The Routed Harness* (brief), received 2026-12-08.
 - **Auto routers**: OpenRouter, *Auto and Auto Code routers*, as cited by the BRIEF (not opened by us).
+- **Avro spec**: Apache Avro, *Specification* 1.12.0, sections "Schema Resolution" (records) and "Aliases", https://avro.apache.org/docs/1.12.0/specification/ (opened 2026-12-09).
+- **Anthropic rate limits**: Anthropic, *Rate limits*, Claude developer documentation, https://platform.claude.com/docs/en/api/rate-limits (opened 2026-12-09).
+- **OpenRouter limits** (re-opened 2026-12-09 for M34): https://openrouter.ai/docs/api-reference/limits.
+- **T07 smoke test (F1–F4)**: our own run, `docs/experiments/2026-12-08-t07-skeleton-smoke.md`, Pi 1.8.0 in image `pi-router-dev:1.8.0`, 2026-12-08.

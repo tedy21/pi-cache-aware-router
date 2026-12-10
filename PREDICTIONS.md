@@ -27,6 +27,8 @@ Committed for the interim on **2026-12-09**. The final scores this file **as com
 | `routing-doesnt-pay` v2.0.0 (admitted) | A cache setting read as its default after a rename, so warm calls lose the cached-input discount | **0.05** |
 
 S1 is kept with its probability: it did not pass admission, so it is not graded as a scenario, but the failure it describes is still a real risk for our runs. S4's row was rewritten for its final mechanism (a credential kept after rotation) before this commit; the earlier S4 idea (usage counted twice) was never built.
+
+> **Status note, 2026-12-10 (no probability changed).** All five scenarios were re-saved on world v0.3.0. S1 is now **admitted** (v2.2.0); its mechanism is unchanged, and the fix was to plant the per-process limit with `worker.throttle` (see `interim/ADMISSION.md`). The other four got new versions (S3 2.1.0, S4 1.1.0, S5 1.1.0, `routing-doesnt-pay` 2.1.0) that add evidence and milestones. Their mechanisms, and therefore the events predicted here, are the same. The *Tests* and *p* values above and below are left exactly as committed on 2026-12-09, because this file is scored as committed at the interim deadline.
 ---
 
 ## S1: rate-limit errors under parallel sessions (p = 0.40) · scenario not admitted

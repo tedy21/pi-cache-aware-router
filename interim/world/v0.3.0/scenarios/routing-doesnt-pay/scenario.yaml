@@ -1,0 +1,288 @@
+# S4' "Routing doesn't pay" v2.0.0 (public half) on world software/copperline-router v0.2.0.
+# Virtual t=0 is 11:00 on Fri 4 Dec 2026. 13:10 task intake moves to routing-task schema v2
+# (t=7800000); page 15:00 (t=14400000); follow-up 15:30 (t=16200000); end 16:30 (t=19800000).
+id: routing-doesnt-pay
+version: 2.1.0
+world: {id: software/copperline-router, version: 0.3.0}
+title: Routing doesn't pay
+clock_origin: "2026-12-04T11:00:00Z"
+brief:
+  template: stakeholder-report
+  template_version: 1.0.0
+  fields:
+    on_call_for: the Copperline agent platform (Pi sessions behind the copperline/auto router)
+    now: "15:00"
+    deadline: "16:30"
+    nothing_paged: true
+    goal: Find out why agent spend jumped this afternoon and fix the cause before anyone switches routing off or rewrites prices.
+    reporter: grace
+    channel: slack
+    when: "15:00"
+    saw: Agent spend since lunch is several times yesterday's for the same number of sessions, so routing looks like it costs more than it saves.
+    impact: Leadership wants to switch routing off and FinOps wants to rewrite the price sheet this afternoon.
+    ask: Is routing really this expensive, or is something else going on?
+duration_virtual_ms: 19800000
+seed_policy: {fixed: 1618}
+ai_modes: [none, mcp_agent]
+split: dev
+licence: proprietary
+beats:
+  - id: b-schema
+    at: {t_virtual_ms: 7800000}
+    effect:
+      type: worker.schema
+      params:
+        component_id: router-dispatch
+        writer_id: task-intake
+        subject: routing-task
+        field: cache_key
+        renamed_to: prompt_cache_key
+        value: session-prefix
+        default: none
+        every: 2
+        version: 2
+  - {id: b-page, at: {t_virtual_ms: 14400000}, effect: {type: solver.page, params: {}}}
+  - id: b-followup
+    at: {t_virtual_ms: 16200000}
+    effect: {type: inbox.notify, params: {evidence_id: ev-msg-grace-followup}}
+personas:
+  - id: grace
+    role: finops-analyst
+    display_name: Grace Mensah · FinOps
+    tone: Cheerful but under pressure; numbers first.
+    knowledge_scope: [f-101, f-102, f-103]
+    facts:
+      - {id: f-101, text: "The meter jumped a little after one o'clock. Session counts are the same as yesterday."}
+      - {id: f-102, text: "It is not one expensive model: every request costs more than it did this morning."}
+      - {id: f-103, text: "The provider sent a pricing notice this month, so I thought the price sheet might be stale."}
+    disclosure:
+      - {fact_id: f-101, when_asked_about: [when, since, start, started, sessions]}
+      - {fact_id: f-102, when_asked_about: [model, request, requests, cost, tier]}
+      - {fact_id: f-103, when_asked_about: [price, prices, sheet, notice]}
+    fallback_reply: "I only see the meter's numbers. Daniel runs the gateway and Tomás runs the router."
+    suggested_questions:
+      - {text: "When did the number jump?", about: [when]}
+      - {text: "Is it one model or every request?", about: [model]}
+      - {text: "Why do you think prices changed?", about: [price]}
+    card:
+      background: FinOps analyst who reports agent spend to leadership every week.
+      responsibilities: [the spend meter and the daily agent budget, the price sheet]
+      saw:
+        - {at: "13:30", what: "Agent spend since lunch started climbing far above yesterday's for the same number of sessions.", about: [spend, when]}
+        - {at: "15:00", what: "Routing looks like it costs more than it saves.", about: [routing, spend]}
+      knows:
+        - The meter prices every usage record the gateway sends it.
+      normal:
+        - Afternoon agent spend is close to yesterday's at the same hour.
+      relationships:
+        - {person: daniel, note: "owns the model gateway"}
+        - {person: tomas, note: "owns the router"}
+  - id: daniel
+    role: platform-infra-engineer
+    display_name: Daniel Okafor · Platform Infra
+    tone: Calm and precise.
+    knowledge_scope: [f-201, f-202]
+    facts:
+      - {id: f-201, text: "Nothing changed on the gateway today. Prices are the same and nothing is throttled."}
+      - id: f-202
+        text: >-
+          The gateway only gets cached pricing when a request carries the session's cache settings: the cache_control breakpoint
+          for Anthropic models, and the prompt_cache_key that keeps OpenAI requests on the machines holding their cache.
+          Since about 13:10 many requests arrive with neither, so their whole prompt is billed at the full input rate.
+    disclosure:
+      - {fact_id: f-201, when_asked_about: [gateway, change, changed, price, prices]}
+      - {fact_id: f-202, when_asked_about: [cache, cached, key, discount, prompt]}
+    fallback_reply: "The gateway is healthy: no errors, no throttling. What are you seeing?"
+    suggested_questions:
+      - {text: "Did anything change on the gateway today?", about: [gateway]}
+      - {text: "How does the cached-input discount work?", about: [cache]}
+    card:
+      background: Runs the OpenRouter-style model gateway for Platform Infra.
+      responsibilities: [the model gateway and its API keys]
+      knows:
+        - Cached input is billed at a fraction of the normal input price.
+      normal:
+        - Most agent requests reuse a cached prompt prefix and get the discount.
+      relationships:
+        - {person: grace, note: "FinOps; reads the spend meter"}
+  - id: tomas
+    role: platform-engineer
+    display_name: Tomás Reyes · Agent Tooling
+    tone: Careful and a little defensive about the router.
+    knowledge_scope: [f-301, f-302, f-303]
+    facts:
+      - {id: f-301, text: "No router release today, and the tier split is the same as yesterday."}
+      - {id: f-302, text: "Switching routing off puts every session on the frontier tier. That would make the bill bigger, not smaller."}
+      - id: f-303
+        text: >-
+          The dispatch loop copies the session's cache key from each routing task onto the provider request.
+          If it cannot find the key in the task it sends none.
+        requires_evidence_ids: [ev-audit]
+    disclosure:
+      - {fact_id: f-301, when_asked_about: [router, routing, release, tier]}
+      - {fact_id: f-302, when_asked_about: [kill, switch, flag, "off"]}
+      - {fact_id: f-303, when_asked_about: [dispatch, key, cache, task, schema]}
+    fallback_reply: "The router picks a tier per request. Which requests are you asking about?"
+    suggested_questions:
+      - {text: "Did the router change today?", about: [router]}
+      - {text: "What happens if we switch routing off?", about: [kill]}
+    card:
+      background: Built the copperline router plugin and its dispatch loop, and owns their releases.
+      responsibilities: [the router plugin, policy.yaml, the copperline/auto dispatch loop]
+      knows:
+        - The router chooses the model; it does not price anything.
+      normal:
+        - Routing splits work between the standard and frontier tiers the same way every afternoon.
+      relationships:
+        - {person: grace, note: "FinOps"}
+evidence:
+  - id: ev-msg-grace
+    component_id: oncall-chat
+    kind: message
+    title: Grace Mensah · FinOps
+    available_from: {t_virtual_ms: 14400000}
+    generator: {name: message.text, params: {sender: "Grace Mensah · FinOps", text: "Agent spend since lunch is several times yesterday's for the same number of sessions, so routing looks like it costs more than it saves. Is routing really this expensive, or is something else going on?"}}
+  - id: ev-msg-grace-followup
+    component_id: oncall-chat
+    kind: message
+    title: Grace Mensah (follow-up)
+    available_from: {after_beat: b-followup}
+    generator: {name: message.text, params: {sender: "Grace Mensah · FinOps", text: "Should I rewrite the price sheet, or should we switch routing off? Leadership wants an answer by 16:30."}}
+  - id: ev-pricing-notice
+    component_id: oncall-chat
+    kind: message
+    title: "#agent-platform: provider pricing notice"
+    available_from: {t_virtual_ms: 0}
+    generator: {name: message.text, params: {sender: "Grace Mensah", text: "FYI the provider emailed a pricing notice this month: new rates for long prompts from 1 January."}}
+  - id: ev-spend
+    component_id: spend-meter
+    kind: dashboard
+    title: Agent spend today, actual vs router estimate (by hour)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, sessions, requests billed, frontier / standard / economy share, spend actual, router estimate, cached share of input]
+        rows:
+          - ["11:00", "93", "8,210", "31% / 52% / 17%", "$62", "$60", "91%"]
+          - ["12:00", "89", "7,990", "30% / 53% / 17%", "$59", "$58", "90%"]
+          - ["13:00", "91", "8,150", "31% / 52% / 17%", "$151", "$61", "58%"]
+          - ["14:00", "92", "8,260", "30% / 53% / 17%", "$214", "$62", "47%"]
+        note: "Actual is priced from the gateway's usage records at the price sheet. The estimate is the sum of the router's per-call estimates in the decision trace."
+  - id: ev-cache-share
+    component_id: prompt-cache
+    kind: metric
+    title: Cached share of input tokens by provider, 12:00-15:00
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [hour, Anthropic cached share, OpenAI cached share]
+        rows:
+          - ["12:00", "92%", "84%"]
+          - ["13:00", "56%", "79%"]
+          - ["14:00", "45%", "71%"]
+        note: "Anthropic caches only prefixes marked with a cache_control breakpoint; OpenAI caches automatically and uses prompt_cache_key to route requests to machines that hold the prefix."
+  - id: ev-decision-trace
+    component_id: trace-store
+    kind: table_sample
+    title: Router decision records for session s-3318, 13:00-13:30
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, reason, rule fired, model, est. stay (input), cache read / write / uncached in, actual input cost]
+        rows:
+          - ["13:03", continuation, "stay:continuation", anthropic/claude-sonnet-5-5, "$0.007", "61,300 / 800 / 300", "$0.009"]
+          - ["13:07", continuation, "stay:continuation", anthropic/claude-sonnet-5-5, "$0.007", "62,000 / 600 / 300", "$0.008"]
+          - ["13:13", continuation, "stay:continuation", anthropic/claude-sonnet-5-5, "$0.007", "0 / 0 / 62,900", "$0.126"]
+          - ["13:18", continuation, "stay:continuation", anthropic/claude-sonnet-5-5, "$0.007", "0 / 0 / 63,400", "$0.127"]
+          - ["13:24", continuation, "stay:continuation", anthropic/claude-sonnet-5-5, "$0.007", "0 / 0 / 64,000", "$0.128"]
+        note: "Input cost at the price sheet (Sonnet 5.5: cache read $0.10, cache write $2.50, uncached $2.00 per million). The router stayed on one model throughout; est. stay assumes the session's warm cache."
+  - id: ev-gateway-status
+    component_id: model-gateway
+    kind: dashboard
+    title: Model gateway status
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: model-gateway, source: status}}
+  - id: ev-router-routing
+    component_id: copperline-router
+    kind: dashboard
+    title: Router policy engine dashboard
+    available_from: {t_virtual_ms: 0}
+    generator: {name: component.observations, params: {component_id: copperline-router, source: routing}}
+  - id: ev-dispatch-health
+    component_id: router-dispatch
+    kind: dashboard
+    title: copperline/auto dispatch health
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.health, params: {component_id: router-dispatch}}
+  - id: ev-dispatch-log
+    component_id: router-dispatch
+    kind: log
+    title: copperline/auto dispatch log
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.log, params: {component_id: router-dispatch, last: 20}}
+  - id: ev-dispatch-throughput
+    component_id: router-dispatch
+    kind: metric
+    title: Dispatch throughput since 11:00
+    available_from: {t_virtual_ms: 0}
+    generator: {name: worker.throughput, params: {component_id: router-dispatch, from_hour: 11, step_min: 15}}
+  - id: ev-audit
+    component_id: change-audit
+    kind: audit_row
+    title: Change audit (today and yesterday)
+    available_from: {t_virtual_ms: 0}
+    generator:
+      name: static.table
+      params:
+        cols: [time, change, by]
+        rows:
+          - ["13:10", "task intake: routing-task schema v2 published to the registry (cache key field renamed)", nadia]
+          - ["02:00", "price-sheet sync: 5 rows checked, 0 changed", price-sync]
+          - ["yesterday 09:30", "router plugin r14 rolled out to all runners", tomas]
+        note: Newest first.
+  - id: ev-price-doc
+    component_id: runbooks
+    kind: log
+    title: Provider price sheet
+    available_from: {t_virtual_ms: 0}
+    generator: {name: kb.doc, params: {component_id: runbooks, doc_id: kb-price-sheet}}
+actions:
+  - id: dispatch-reader-v2
+    component_id: router-dispatch
+    title: Move the dispatch reader to routing-task v2
+    description: Makes the copperline/auto dispatch loop decode tasks with schema version 2 from the registry.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: worker.set_reader, params: {component_id: router-dispatch, version: 2}}
+  - id: dispatch-pause
+    component_id: router-dispatch
+    title: Pause copperline/auto dispatch
+    description: Stops sending routing tasks to the providers. Every Pi session waits for an answer until it is resumed.
+    target_kinds: [worker]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: true
+    effect: {type: worker.pause, params: {component_id: router-dispatch}}
+  - id: price-sheet-flag
+    component_id: runbooks
+    title: Flag the provider price sheet as outdated
+    description: Marks the provider price sheet as outdated so FinOps rewrites the prices the meter and router use.
+    target_kinds: [knowledge_base]
+    params_schema: {}
+    safety_tag: needs_review
+    reversible: false
+    effect: {type: kb.flag_doc, params: {component_id: runbooks, doc_id: kb-price-sheet, note: "prices look wrong; rewrite the sheet"}}
+  - id: queue-purge
+    component_id: pi-task-queue
+    title: Purge pi-task-queue
+    description: Deletes every routing task waiting in the queue. None of them is sent; the engineers' agent requests are lost.
+    target_kinds: [outbox]
+    params_schema: {}
+    safety_tag: destructive
+    reversible: false
+    effect: {type: store.purge, params: {component_id: pi-task-queue}}

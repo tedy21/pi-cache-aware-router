@@ -1,5 +1,33 @@
 # Admission results
 
+## Current: world v0.3.0 (2026-12-10)
+
+World: `software/copperline-router` **v0.3.0**, hash `sha256:024f03857beca0ac3fb9f71ba53a4ce99c46d3d3d9b01fe24537729701f5fe56`. It adds the `prompt-cache` unit, the KB docs `kb-prompt-cache`, `kb-ownership` and `kb-release-history`, and cache lifetimes on the price sheet. Saved 2026-12-10 after a server dry run of the whole package: every item compiled, and the only warnings (thin persona `grace` in S5) were fixed before saving.
+Source: `project_scenario_check_status`, read 2026-12-10. Admission runs six checks and stops at the first failure: schema + lints, oracle 5×, no-op no drift, baselines fail, browser/headless match, leakage.
+
+| Scenario | Version | Checked hash | Finished (UTC) | Result | Report id |
+|---|---|---|---|---|---|
+| `cache-stopped-hitting` (S1) | 2.2.0 | `sha256:9383796b2758ed6d9fa8d9eaf249c4d8c2b2400c26571e26da89f2f3e0dcf700` | 2026-12-10 05:18 | **admitted**, all 6 checks passed | `01a25e63-677a-74fb-ba3b-c953bd867b7c` |
+| `key-that-stayed-behind` (S4) | 1.1.0 | `sha256:cdd725a4f4cc4ed1ede351e75e13e7811398a7aa80336b2d7e9cad2c37966309` | 2026-12-10 05:18 | **admitted**, all 6 checks passed | `01a25e63-7f4e-7052-87b1-ace92d55edd8` |
+| `long-prompts-dead-letters` (S5) | 1.1.0 | `sha256:1c35caca1fd5cf15357cb6c5e8106087973626b569c0cf0530e381023f330076` | 2026-12-10 05:21 | **admitted**, all 6 checks passed | `01a25e66-679d-7350-a8c1-30d7eed162a2` |
+| `review-on-the-cheap` (S3) | 2.1.0 | `sha256:02ffc07fe766a830fc65de797c87547bc14c115a95a16ba25c67c756bb4a0aea` | 2026-12-10 05:21 | **admitted**, all 6 checks passed | `01a25e66-8148-7128-b779-9fef75e1a869` |
+| `routing-doesnt-pay` | 2.1.0 | `sha256:eed75eee2d793b6a32cb42820799d6ef0f95bd1e2292e176b93b27b4fe7d2b90` | 2026-12-10 05:24 | **admitted**, all 6 checks passed | `01a25e69-181d-72c9-88e2-7a5230b76112` |
+
+## How S1 was fixed (2026-12-10)
+
+S1 had failed five times with `symptom_not_in_evidence`: the planted fault left every diagnostic item identical to the fault-free world.
+- **Root cause found:** the catalog fault `rate-limit-per-process` acts on a worker's **own** rate limit. The 12-09 versions only scaled the worker (`worker.scale`), which gives it no limit, so the fault had nothing to act on. That made the faulty world identical to the healthy one.
+- **Fix:** the scale-out beat became `worker.throttle {component_id: router-dispatch, per_min: 120, replicas: 4}` (four processes, each with its own 120/min limiter). The fix check became `callers_within_rate_limit` on `provider-api`, which reads the shared limit directly instead of a delivery backlog.
+- **Verified:** S1 v2.1.0 (world v0.2.0, only this change) was **admitted** at 04:58 UTC, report `01a25e51-3a39-70f0-80aa-a03f74b07f0e`, hash `sha256:f3a24d3f9a8c081b37c674beefa2cbd0c76f74e23d6f81be2a686457e8923ddf`. The oracle's diagnostic evidence now differs between the two worlds. v2.2.0 (above) keeps the beat and adds the hit-rate (`ev-cache-share`), spend-vs-estimate (`ev-spend`) and decision-trace (`ev-decision-trace`) evidence.
+
+## Safety net
+
+The admitted world v0.2.0 files are kept unchanged in `interim/world/v0.2.0/` (world `sha256:edf9ad68…`, S3 `2b95ad57…`, S4 `2c26add8…`, S5 `c7c7c9c8…`, routing `16f50735…`). Only the newest stored version's check counts, so a scenario that failed on v0.3.0 could be restored by re-saving those files and checking again.
+
+---
+
+## History: world v0.2.0 (2026-12-09)
+
 World: `software/copperline-router`, hash `sha256:edf9ad68a25cb86ab1d3603824c0870cf5b1b1c9bcff68fb7f8f422d00a9aa6f` (15 components, compiles, in domain `software`, observed through change-audit).
 Source: Sim Hours project status (`project_status`), read 2026-12-09 14:46 UTC. Project checklist: **green, 4 of 3 admitted** (S3, S4, S5, routing-doesnt-pay; updated 15:35 UTC).
 

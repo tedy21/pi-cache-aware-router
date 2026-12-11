@@ -9,13 +9,20 @@ A Pi extension that chooses, call by call and sub-task by sub-task, which model 
 | Component | Version | Status |
 |---|---|---|
 | Pi | `@earendil-works/pi-coding-agent@1.8.0` | container image `pi-router-dev:1.8.0` (`docker/Dockerfile`) |
-| Harbor | `harbor==0.28.0`, built-in `pi` agent adapter | installed (`uv tool install harbor==0.28.0`); pipeline proven with the oracle agent, see `docs/experiments/` |
+| Harbor | `harbor==0.28.0`, built-in `pi` adapter subclassed as `harbor_agent/copperline_pi.py:CopperlinePi` | plugin seen loaded in a Harbor trial (no keys yet): `runs/harbor-smoke/`, `docs/experiments/2026-12-12-t22-harbor-plugin.md` |
 | SWE-rebench | `swe-rebench/swe-rebench-leaderboard@sha256:ebe7444e…` | one task passed with the oracle agent (2026-12-08) |
 | Node.js | 22.x (Pi requires ≥ 22.19.0) | |
 
 ## Install and run
 
-_To be written. The final version gives one command that installs the plugin into the pinned Pi, and one command that runs a configuration (A, B or Best) through Harbor on a list of task ids._
+Run one task through Harbor 0.28.0 with Pi 1.8.0 and the router loaded (keys come only from `.env`):
+
+```
+scripts/harbor-run.sh <A|B|Best> <task-id> <tune|heldout>
+# e.g. scripts/harbor-run.sh Best BerriAI__litellm-14715 tune
+```
+
+A = Pi pinned to `off_model`, B = Pi pinned to the first economy model, Best = `copperline/auto`. All three use the same agent (`harbor_agent/copperline_pi.py`), so all three write decision traces to `jobs/<job>/<trial>/agent/copperline-traces/`. _Still to add: one install command for using the plugin outside Harbor (T30c)._
 
 ## Run Pi in the container (development)
 

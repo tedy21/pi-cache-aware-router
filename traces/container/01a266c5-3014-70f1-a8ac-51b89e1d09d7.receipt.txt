@@ -1,0 +1,7 @@
+Receipt for task 01a266c5-3014-70f1-a8ac-51b89e1d09d7 (policy 1.1.0, prices 2026-12-09, engine logistic, routing on)
+Calls: 1 decisions, 0 completed, 1 errors, 0 route failures; 0 model switches
+Model mix:
+  google/gemini-4-hydrogen [frontier]: 1 calls, cache hit n/a, actual $0.0000, reference $0.0000
+Total: cache hit n/a, actual $0.0000, reference $0.0000 (list prices 2026-12-09)
+Pinned-A ESTIMATE (google/gemini-4-hydrogen): $0.0000. The token counts this task actually used, repriced at A's list prices. Not a measurement: A would have written different answers, taken a different number of turns, and kept its cache where the router switched. The measured comparison is the A runs in RESULTS.md.
+Rules that decided: COLD-CACHE x1

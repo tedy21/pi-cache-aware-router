@@ -1,0 +1,61 @@
+{
+  "type": "receipt",
+  "schemaVersion": 1,
+  "sessionId": "01a266c5-3014-70f1-a8ac-51b89e1d09d7",
+  "ts": "2026-12-11T20:22:09.993Z",
+  "policy": {
+    "version": "1.1.0",
+    "pricesVersion": "2026-12-09",
+    "sha256": "422ca6da362a929d7fd743c0e253a1f01cea92a8812960ce8d6150cc771b9f94"
+  },
+  "engine": "logistic",
+  "modeAtEnd": {
+    "kind": "auto"
+  },
+  "calls": {
+    "decisions": 1,
+    "completed": 0,
+    "error": 1,
+    "aborted": 0,
+    "incomplete": 0,
+    "routeFailed": 0,
+    "noResponseObserved": 0
+  },
+  "switches": 0,
+  "rules": {
+    "COLD-CACHE": 1
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "tier": "frontier",
+      "calls": 1,
+      "tokens": {
+        "uncachedInput": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 0
+      },
+      "cacheHitRate": null,
+      "actualCostUsd": 0,
+      "referenceCostUsd": 0
+    }
+  ],
+  "totals": {
+    "tokens": {
+      "uncachedInput": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "output": 0
+    },
+    "cacheHitRate": null,
+    "actualCostUsd": 0,
+    "referenceCostUsd": 0
+  },
+  "pinnedAEstimate": {
+    "label": "estimate",
+    "model": "google/gemini-4-hydrogen",
+    "referenceCostUsd": 0,
+    "method": "The token counts this task actually used, repriced at A's list prices. Not a measurement: A would have written different answers, taken a different number of turns, and kept its cache where the router switched. The measured comparison is the A runs in RESULTS.md."
+  }
+}

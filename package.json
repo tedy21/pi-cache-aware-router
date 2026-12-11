@@ -21,7 +21,8 @@
     "train:logistic": "jiti scripts/train-logistic.ts",
     "audit:traces": "jiti scripts/audit-traces.ts",
     "collect": "jiti scripts/collect-run.ts",
-    "results": "jiti scripts/results.ts"
+    "results": "jiti scripts/results.ts",
+    "failures": "jiti scripts/failures.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",

@@ -27,6 +27,7 @@ A = Pi pinned to `off_model`, B = Pi pinned to the first economy model, Best = `
 ```
 npm run collect -- jobs/<job-name>
 npm run results            # writes RESULTS.md; `npm run results -- --check` verifies it
+npm run failures           # writes FAILURES.md + Brier score vs PREDICTIONS.md at tag `interim`
 ```
 
 _Still to add: one install command for using the plugin outside Harbor (T30c)._

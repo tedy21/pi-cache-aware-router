@@ -1,5 +1,7 @@
 # Routed harness: architecture
 
+> **Status, 2026-12-11: planning document (written 12-08/09), superseded by [`DESIGN.md`](../DESIGN.md) for what is built.** Not built as described here: the per-error actions in §2 (413 / 429 / 503 are all handled alike by FAILOVER; plan T21b, KNOWN_GAPS G-017), the `reason: "health:…"` field, key aliases / a second Gemini project, and `scripts/replay` (§4). The decision order in §1 is also older: the policy now decides after the engine (`src/policy/decide.ts`). Kept unchanged below as the record of the plan.
+
 The models are B (default) = Nemotron 3.5 Lightning via OpenRouter `:free` and A = Gemini 4 Hydrogen direct from Google; see [MODEL_CHOICE.md](MODEL_CHOICE.md).
 Labels: [doc] Pi/provider docs · [run] observed · [assume] still to verify. This page feeds DESIGN.md (T30a).
 

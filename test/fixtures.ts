@@ -18,6 +18,7 @@ export function routeInput(overrides: Partial<RouteRequestInput> = {}): RouteReq
     requestedThinkingLevel: "medium",
     previous: null,
     contextTokens: 1200,
+    contextTokensSource: "pi_context_usage",
     messageCount: 2,
     taskHints: [],
     ...overrides,

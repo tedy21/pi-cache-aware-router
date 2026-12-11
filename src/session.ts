@@ -288,7 +288,11 @@ export class RouterSession {
         shape,
         shapeSource: {
           prefixTokens: last === null ? "first_call" : "previous_call_input",
-          newInputTokens: known ? "context_minus_prefix" : "unknown_counted_as_zero",
+          newInputTokens: !known
+            ? "unknown_counted_as_zero"
+            : input.contextTokensSource === "pi_estimate_tokens"
+              ? "estimated_context_minus_prefix"
+              : "context_minus_prefix",
           expectedOutputTokens: last === null ? "first_call" : "previous_call_output",
         },
         stay: priceCall(currentPrice, shape, cacheCold),

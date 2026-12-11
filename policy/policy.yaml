@@ -8,7 +8,7 @@
 # security review. The numbers are starting values; tuning runs (plan T25) may change them before
 # the policy is frozen for the held-out runs (plan T26).
 
-version: "1.1.0"
+version: "1.1.1"
 
 # Which prices.yaml this policy was written against. The router refuses to start if they differ.
 prices_version: "2026-12-09"
@@ -88,15 +88,17 @@ rules:
   MAX-SWITCHES:
     per_task: 4
 
-  # If the task's estimated cost at list prices passes this amount, no step-up above max_tier; the
-  # engineer is told. FLOOR-SENSITIVE still wins. Our calls are free-tier, so this is a reference
+  # If the task's estimated cost at list prices passes this amount, no step-up above max_tier. The
+  # engineer sees it in /route, the receipt and the decision record (no pop-up message).
+  # FLOOR-SENSITIVE still wins. Our calls are free-tier, so this is a reference
   # (list-price) cost, not money spent.
   CEILING-TASK:
     reference_cost_usd: 3.00
     max_tier: economy
 
-  # A model that misses this median call time several calls in a row is skipped for step-ups for a
-  # while.
+  # A call slower than median_call_seconds is a "miss". A model with misses_in_a_row misses in a row
+  # is skipped for step-ups for skip_minutes. (Each call is compared with the target; no median is
+  # computed: the name is kept so the file stays compatible.)
   LATENCY-TARGET:
     median_call_seconds: 30
     misses_in_a_row: 3

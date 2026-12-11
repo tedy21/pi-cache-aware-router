@@ -144,7 +144,8 @@ export interface DecisionEstimate {
   /** Where each number in `shape` came from, so a bad estimate can be traced to its input. */
   readonly shapeSource: {
     readonly prefixTokens: "previous_call_input" | "first_call";
-    readonly newInputTokens: "context_minus_prefix" | "unknown_counted_as_zero";
+    readonly newInputTokens:
+      "context_minus_prefix" | "estimated_context_minus_prefix" | "unknown_counted_as_zero";
     readonly expectedOutputTokens: "previous_call_output" | "first_call";
   };
   readonly stay: CallEstimate;

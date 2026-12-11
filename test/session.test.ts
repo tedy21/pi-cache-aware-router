@@ -284,6 +284,16 @@ describe("RouterSession: stay-versus-switch estimate in every decision record (R
     expect(e?.switches[0]?.extraNowUsd).toBeGreaterThan(0);
   });
 
+  it("first call with Pi's message estimate: the prefix size is followed and labelled (F8)", async () => {
+    const { call, decisions } = setup();
+    await call({ contextTokens: 33_000, contextTokensSource: "pi_estimate_tokens" });
+    const e = estimates(decisions())[0];
+    expect(e?.shape.newInputTokens).toBe(33_000);
+    expect(e?.shapeSource.newInputTokens).toBe("estimated_context_minus_prefix");
+    // SONNET cold first call: 33,000 x $2.50/M = $0.0825, not $0.
+    expect(e?.stay.usd.total).toBeCloseTo(0.0825, 10);
+  });
+
   it("counts unknown context growth as zero, and says so", async () => {
     const { call, decisions } = setup();
     await call();

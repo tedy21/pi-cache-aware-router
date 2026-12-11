@@ -11,7 +11,7 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
+import { estimateTokens, VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config";
 import { latestUserText, taskHints } from "./engines/hints";
 import { createEngine } from "./engines/index";
@@ -142,6 +142,10 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     thinkingLevels: ["off", "low", "medium", "high"],
     async route(request, ctx) {
       const current = await sessionFor(ctx);
+      // F8: Pi gives no context size on the first call. Fall back to Pi's own chars/4 estimate
+      // over the request, so the first estimate follows the prefix size instead of counting 0.
+      const usageTokens = ctx.getContextUsage()?.tokens ?? null;
+      const estimated = request.messages.reduce((sum, message) => sum + estimateTokens(message), 0);
       const input: RouteRequestInput = {
         reason: request.reason,
         requestedThinkingLevel: request.thinkingLevel,
@@ -152,7 +156,13 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
                 model: { provider: request.previous.model.provider, id: request.previous.model.id },
                 thinkingLevel: request.previous.thinkingLevel ?? null,
               },
-        contextTokens: ctx.getContextUsage()?.tokens ?? null,
+        contextTokens: usageTokens ?? (estimated > 0 ? estimated : null),
+        contextTokensSource:
+          usageTokens !== null
+            ? "pi_context_usage"
+            : estimated > 0
+              ? "pi_estimate_tokens"
+              : "unknown",
         messageCount: request.messages.length,
         // Task text becomes hint ids here and goes no further (src/engines/hints.ts).
         taskHints: taskHints(latestUserText(request.messages)),

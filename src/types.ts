@@ -25,8 +25,14 @@ export interface RouteInput {
     readonly model: ModelRef;
     readonly thinkingLevel: ThinkingLevel | null;
   } | null;
-  /** Pi's estimate of the current context size, or null when unknown (e.g. right after compaction). */
+  /** Size of the context this request sends, in tokens, or null when unknown. */
   readonly contextTokens: number | null;
+  /**
+   * Where contextTokens came from: Pi's context usage (last reported usage + estimate of what came
+   * after), or, when Pi has none (always on the first call, F8), Pi's own `estimateTokens`
+   * (characters / 4, system prompt and tool definitions included) summed over the request.
+   */
+  readonly contextTokensSource: "pi_context_usage" | "pi_estimate_tokens" | "unknown";
   readonly messageCount: number;
   /** Run signals from tool events so far (src/signals/collector.ts). No message text. */
   readonly signals: {

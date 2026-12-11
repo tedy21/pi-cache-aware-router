@@ -7,8 +7,8 @@ export const OPUS: ModelRef = { provider: "anthropic", id: "claude-opus-5-5" };
 export const SONNET: ModelRef = { provider: "anthropic", id: "claude-sonnet-5-5" };
 
 export function routeInput(
-  overrides: Partial<Omit<RouteInput, "secondsSinceLastRequestStart">> = {},
-): Omit<RouteInput, "secondsSinceLastRequestStart"> {
+  overrides: Partial<Omit<RouteInput, "secondsSinceLastRequestStart" | "signals">> = {},
+): Omit<RouteInput, "secondsSinceLastRequestStart" | "signals"> {
   return {
     reason: "user",
     requestedThinkingLevel: "medium",

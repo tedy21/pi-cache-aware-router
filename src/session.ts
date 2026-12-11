@@ -11,6 +11,7 @@ import type { TraceSink } from "./trace/writer";
 import type { Decision, ModelRef, RouteInput, ThinkingLevel } from "./types";
 import { sameModel } from "./types";
 import type { CallPrice, CallShape } from "./cost/estimator";
+import { SignalCollector } from "./signals/collector";
 import { coldReasonFor, estimateSwitch, priceCall } from "./cost/estimator";
 import type { DecisionEstimate } from "./trace/schema";
 
@@ -80,6 +81,8 @@ export class RouterSession {
   private lastRequestStartedAt: number | null = null;
   private pending: Pending | null = null;
   private lastCall: LastCall | null = null;
+  /** Fed by index.ts from Pi's tool and turn events. */
+  readonly signals = new SignalCollector();
   private compactedSinceLastCall = false;
 
   constructor(
@@ -88,11 +91,14 @@ export class RouterSession {
   ) {}
 
   /** Decide the model for one request. Throws when no decision is possible (recorded first). */
-  async decide(input: Omit<RouteInput, "secondsSinceLastRequestStart">): Promise<Decision> {
+  async decide(
+    input: Omit<RouteInput, "secondsSinceLastRequestStart" | "signals">,
+  ): Promise<Decision> {
     await this.flushPending("no_response_observed", null);
     const startedAt = this.deps.now();
     const fullInput: RouteInput = {
       ...input,
+      signals: this.signals.snapshot(),
       secondsSinceLastRequestStart:
         this.lastRequestStartedAt === null ? null : (startedAt - this.lastRequestStartedAt) / 1000,
     };

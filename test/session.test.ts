@@ -249,3 +249,22 @@ describe("RouterSession: stay-versus-switch estimate in every decision record (R
     expect(estimates()[1]?.shapeSource.prefixTokens).toBe("first_call");
   });
 });
+
+describe("RouterSession: run signals in the decision record (R8 engine inputs)", () => {
+  it("records the signals collected from tool events before the request", async () => {
+    const { session, decisions } = setup();
+    session.signals.toolStart("t1", "read", { path: "auth/token.py" });
+    session.signals.toolEnd("t1", "read", false, undefined);
+    session.signals.toolStart("t2", "bash", { command: "pytest -q" });
+    session.signals.toolEnd("t2", "bash", true, undefined);
+    session.signals.turnEnd();
+    await session.decide(routeInput());
+    await session.close();
+    expect(decisions()[0]?.engine.inputs.signals).toEqual({
+      // "pytest/" comes from the shell command's words (over-match on the safe side).
+      pathsTouched: ["auth/token.py", "pytest/"],
+      failedCommandsInARow: 1,
+      turns: [{ testsFailed: true, editedRegions: [], clean: false }],
+    });
+  });
+});

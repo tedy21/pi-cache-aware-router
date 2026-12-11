@@ -10,6 +10,7 @@ const base: RouteInput = {
   contextTokens: null,
   messageCount: 1,
   secondsSinceLastRequestStart: null,
+  signals: { pathsTouched: [], failedCommandsInARow: 0, turns: [] },
 };
 
 describe("decideSkeleton", () => {

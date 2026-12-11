@@ -28,6 +28,16 @@ export interface RouteInput {
   /** Pi's estimate of the current context size, or null when unknown (e.g. right after compaction). */
   readonly contextTokens: number | null;
   readonly messageCount: number;
+  /** Run signals from tool events so far (src/signals/collector.ts). No message text. */
+  readonly signals: {
+    readonly pathsTouched: readonly string[];
+    readonly failedCommandsInARow: number;
+    readonly turns: readonly {
+      readonly testsFailed: boolean;
+      readonly editedRegions: readonly string[];
+      readonly clean: boolean;
+    }[];
+  };
   /**
    * Seconds since the previous routed request *started*. Provider cache lifetimes are measured
    * from the start of the request that wrote or read the entry (SOURCES M3).

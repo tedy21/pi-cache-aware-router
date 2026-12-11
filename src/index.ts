@@ -87,7 +87,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     thinkingLevels: ["off", "low", "medium", "high"],
     async route(request, ctx) {
       const current = await sessionFor(ctx);
-      const input: Omit<RouteInput, "secondsSinceLastRequestStart"> = {
+      const input: Omit<RouteInput, "secondsSinceLastRequestStart" | "signals"> = {
         reason: request.reason,
         requestedThinkingLevel: request.thinkingLevel,
         previous:
@@ -130,6 +130,24 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     await session.complete(result).catch((error: unknown) => {
       reportTraceFailure(ctx, error);
     });
+  });
+
+  // Run signals (BRIEF R6) and paths touched (FLOOR-SENSITIVE): tool names, arguments and error
+  // flags only. Read-only: these handlers never change a tool call or its result.
+  pi.on("tool_execution_start", async (event, ctx) => {
+    (await sessionFor(ctx)).signals.toolStart(event.toolCallId, event.toolName, event.args);
+  });
+  pi.on("tool_execution_end", async (event, ctx) => {
+    const details: unknown = (event.result as { details?: unknown } | undefined)?.details;
+    (await sessionFor(ctx)).signals.toolEnd(
+      event.toolCallId,
+      event.toolName,
+      event.isError,
+      details,
+    );
+  });
+  pi.on("turn_end", async (_event, ctx) => {
+    (await sessionFor(ctx)).signals.turnEnd();
   });
 
   // A compaction rewrites the prompt prefix: the next call's cache is cold (BRIEF R5, SOURCES M17).

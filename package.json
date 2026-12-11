@@ -2,11 +2,19 @@
   "name": "pi-cache-aware-router",
   "version": "0.0.1",
   "description": "Cache-aware, policy-governed model routing extension for the Pi coding agent",
+  "keywords": [
+    "pi-package"
+  ],
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
   "engines": {
     "node": ">=22.19.0"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -37,5 +45,9 @@
   },
   "dependencies": {
     "yaml": "2.9.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
   }
 }

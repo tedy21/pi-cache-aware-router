@@ -8,9 +8,9 @@
  *     copperline-traces/     decision records + receipt (Best only has calls in them)
  *     job.txt                Harbor job name, policy version, source trial folder
  *
- * Attempt rule (no re-running until it passes): a cell's result is its FIRST attempt in which the
- * agent ran. Earlier attempts where the agent never started (setup or environment failure) are
- * skipped and listed. Later attempts are listed and ignored.
+ * Attempt rule (no re-running until it passes): a cell's result is its FIRST attempt in which Pi
+ * reached the conversation (wrote its session file). Earlier attempts where it did not (setup
+ * failure, missing key) are skipped and listed. Later attempts are listed and ignored.
  */
 import type { CellSummary, Config, ConfigSummary, CostSplit } from "./compute";
 
@@ -152,7 +152,7 @@ export function renderResults(input: ResultsInput): string {
     "- **Switches:** changes of physical model between consecutive responses that reached a provider. For Best, the decision traces in `copperline-traces/` give the rule behind each one.",
   );
   lines.push(
-    "- **Attempts:** a cell's result is its first attempt in which the agent ran; attempts where the agent never started are skipped, later attempts are ignored (no re-running until a task passes).",
+    "- **Attempts:** a cell's result is its first attempt in which Pi reached the conversation (wrote its session file); earlier attempts where it did not (setup failure, missing key) are skipped and listed, later attempts are ignored (no re-running until a task passes).",
   );
   if (input.attemptNotes.length > 0) {
     lines.push("");

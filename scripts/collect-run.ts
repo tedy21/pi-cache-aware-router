@@ -91,7 +91,7 @@ function collect(jobDir: string, secrets: readonly string[]): void {
         `config: ${parsed.config}`,
         `task: ${parsed.task}`,
         `policy: ${parsed.policyVersion}`,
-        `pi_session: ${sessions[0] === undefined ? "none (agent did not start)" : "pi-session.jsonl"}`,
+        `pi_session: ${sessions[0] === undefined ? "none (Pi wrote no session file: it stopped before the conversation, e.g. setup failure or no key)" : "pi-session.jsonl"}`,
         "",
       ].join("\n"),
     );

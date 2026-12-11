@@ -58,12 +58,23 @@ for (const config of CONFIGS) {
         if (!existsSync(file))
           return { stamp, dir, agentRan: false, exception: "no harbor-result.json" };
         const r = parseHarborResult(readFileSync(file, "utf8"), file);
-        return { stamp, dir, agentRan: r.agentRan, exception: r.exception };
+        // An attempt counts only if Pi reached the conversation (wrote its session file). Harbor's
+        // agent can "run" while Pi exits before any call (no key, bad install): that is a setup
+        // failure, skipped and listed like one, not a task result.
+        const piRan = existsSync(join(dir, "pi-session.jsonl"));
+        return {
+          stamp,
+          dir,
+          agentRan: r.agentRan && piRan,
+          exception: piRan
+            ? r.exception
+            : `${r.exception ?? "no exception"}; Pi wrote no session file`,
+        };
       });
     const choice = chooseAttempt(attempts);
     for (const a of choice.skippedBefore) {
       notes.push(
-        `${config} × ${task}: attempt ${a.stamp} skipped, agent never ran (${a.exception ?? "no exception"})`,
+        `${config} × ${task}: attempt ${a.stamp} skipped, Pi never reached the conversation (${a.exception ?? "no exception"})`,
       );
     }
     for (const a of choice.ignoredAfter) {

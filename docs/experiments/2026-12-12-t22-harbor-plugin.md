@@ -46,7 +46,7 @@ Reward 0.0 is expected: with no keys Pi cannot call a model, so the task cannot 
 | F16 | Agent setup (nvm, Node 22, Pi 1.8.0) can take more than Harbor's default 360 s; it ran in under 3.5 min once it succeeded. Held-out runs use the 4× setup timeout | jobs 2 and 3 |
 
 ## How the three configurations run
-`scripts/harbor-run.sh <A|B|Best> <task-id> <tune|heldout>`. The same agent, install and trace format serve all three; only `-m` changes. Models are read from `policy/policy.yaml`:
+`scripts/harbor-run.sh <A|B|Best> <task-id> <tune|heldout>` (form at the time; since 12-12 (g) it is `<A|B|Best> <tune|heldout> [ids…]`). The same agent, install and trace format serve all three; only `-m` changes. Models are read from `policy/policy.yaml`:
 - A: `off_model`
 - B: the first economy model
 - Best: `copperline/auto`

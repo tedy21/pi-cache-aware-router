@@ -13,6 +13,7 @@ import type { ColdReason } from "./cost/estimator";
 import type { Advice, Engine, EngineInput } from "./engines/engine";
 import type { PolicyDecision, PolicyInput, RouteMode } from "./policy/decide";
 import { decide } from "./policy/decide";
+import { classifyError } from "./policy/errors";
 import type { Policy } from "./policy/load";
 import { priceOf, tierOf } from "./policy/load";
 import type { Tracks } from "./policy/trackers";
@@ -312,12 +313,13 @@ export class RouterSession {
     if (pending === null) return; // Not a request routed by us (another model is selected).
     this.pending = null;
     const outcome = outcomeOf(result.stopReason);
+    const errorClass = outcome === "error" ? classifyError(result.errorMessage) : null;
     const now = this.deps.now();
     const chosen = pending.decision?.model;
     if (chosen !== undefined) {
       const { policy } = this.deps;
       // FAILOVER counts provider errors; LATENCY-TARGET counts completed calls only.
-      this.health = recordHealth(policy, this.health, chosen, outcome === "error", now);
+      this.health = recordHealth(policy, this.health, chosen, errorClass, now);
       if (outcome === "completed") {
         this.latency = recordLatency(policy, this.latency, chosen, now - pending.startedAt, now);
       }
@@ -342,6 +344,7 @@ export class RouterSession {
       this.record(pending, {
         outcome,
         error: result.errorMessage ?? null,
+        errorClass,
         dispatched: {
           provider: result.provider,
           model: result.model,
@@ -386,7 +389,7 @@ export class RouterSession {
     if (pending === null) return;
     this.pending = null;
     await this.writeDecision(
-      this.record(pending, { outcome, error, dispatched: null, actual: null }),
+      this.record(pending, { outcome, error, errorClass: null, dispatched: null, actual: null }),
     );
   }
 
@@ -415,7 +418,7 @@ export class RouterSession {
 
   private record(
     pending: Pending,
-    result: Pick<DecisionRecord, "outcome" | "error" | "dispatched" | "actual">,
+    result: Pick<DecisionRecord, "outcome" | "error" | "errorClass" | "dispatched" | "actual">,
   ): DecisionRecord {
     const { decision, input } = pending;
     const chosen: { model: ModelRef; thinkingLevel: ThinkingLevel } | null =

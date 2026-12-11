@@ -1,6 +1,6 @@
 # Copperline routing policy
 
-**Version:** 1.1.1 · **Prices:** 2026-12-09 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
+**Version:** 1.2.0 · **Prices:** 2026-12-09 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
 
 This page says, in plain words, what the router is allowed to do. The router reads only the two files above. A test (`test/policy-doc.test.ts`) fails if this page and the files disagree on a rule name, a setting or the version.
 
@@ -42,11 +42,22 @@ The first call of a task uses the start tier and effort (economy, medium), unles
 *Why:* begin cheap; there is no cache to lose yet. *Code:* `decide.ts`, first-call branch.
 
 ### FAILOVER
-After errors from a model, that model rests, and the call goes to another model of the **same tier or higher**. If none is healthy, the request fails with a clear error; it never falls back to a cheaper or unlisted model.
+After provider errors, the model that failed rests, and the call goes to another model of the **same tier or higher**. Another key for the same model counts as another model. If none is healthy, the request fails with a clear error; it never falls back to a cheaper or unlisted model. How soon a model rests depends on the kind of error, which is read from Pi's error text:
+
+| Error | Example | The model rests after | For |
+|---|---|---|---|
+| overloaded or other | 500, 502, 503, 504, timeout | 2 errors in a row (retry first) | `cooldown_seconds` |
+| too large | 413, "context length exceeded" | 1 error (a retry cannot help) | `too_large_cooldown_seconds` |
+| rate limited | 429, "quota exceeded" | 1 error (Pi backs off, the retry uses the next model or key) | `rate_limited_cooldown_seconds` |
+| no access | 401, 403, "no credentials" | 1 error | `auth_cooldown_seconds` |
+
 - `errors_before_cooldown: 2`
 - `cooldown_seconds: 60`
+- `too_large_cooldown_seconds: 600`
+- `rate_limited_cooldown_seconds: 60`
+- `auth_cooldown_seconds: 3600`
 
-*Why:* free tiers return rate-limit and overload errors. *Limit:* every error type is treated alike today (KNOWN_GAPS G-017). *Code:* `decide.ts`, `src/policy/trackers.ts`.
+*Why:* free tiers return rate-limit, overload and size errors, and each needs a different answer (10x free-keys guide). Every error record in the trace carries its class (`errorClass`). *Limit:* the class is read from the error text, not an HTTP status, because Pi passes only the text; unknown text counts as "other". *Code:* `src/policy/errors.ts`, `src/policy/trackers.ts`, `decide.ts`.
 
 ### FLOOR-SENSITIVE
 Once any tool in the task has read or edited a file inside a folder with one of these names, the task never runs below this tier and effort, not even mid-turn, when pinned or when routing is off.
@@ -127,6 +138,7 @@ Edit `policy/policy.yaml`, bump `version`, and say why here. The router refuses 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.0 | 2026-12-12 | FAILOVER by error class: 413, 429 and auth errors rest the model after one error, each with its own rest time; 5xx and other errors as before (2 in a row, 60 s). Trace schema v5 records `errorClass` |
 | 1.1.1 | 2026-12-11 | Comments only: CEILING-TASK no longer claims the engineer gets a message; LATENCY-TARGET says what is measured. No setting changed |
 | 1.1.0 | 2026-12-11 | One cost gate (SWITCH-PAYBACK); CEILING-TASK `max_tier`; FLOOR-SENSITIVE may break STAY-CONTINUATION |
 | 1.0.0 | 2026-12-11 | First policy file |

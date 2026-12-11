@@ -27,7 +27,7 @@ No claim below rests on a provider call that succeeded: we have none yet (no key
 | C13 | Pi drops another model's thinking blocks after a switch | DESIGN.md, `switch.ts` | Documented | BRIEF, SOURCES M25 | Medium (not observed by us) | none |
 | C14 | Effort changes can break caches | DESIGN.md | Documented | SOURCES M12–M14 ("can") | Medium; recorded only as `prompt_cache_possible` | none |
 | C15 | After a failed call Pi's `previous` is empty, so the next change is not a switch | DESIGN.md | Observed | F10 | High for Pi 1.8.0 | none |
-| C16 | 413/429/503 are handled differently (switch provider / next key / retry) | ARCHITECTURE.md §2 | **Planned** | — | Not built: FAILOVER treats all errors alike | status banner on ARCHITECTURE.md; G-017; plan T21b |
+| C16 | 413/429/503 are handled differently (switch provider / next key / retry) | ARCHITECTURE.md §2 | **Partly built (12-12)** | `test/errors.test.ts`, `test/session.test.ts` [test, not run] | Error classes built (policy 1.2.0): 413/429/auth rest after 1 error, 5xx after 2. Not built: several keys per provider. Not seen with a real provider error | G-017 updated |
 | C17 | Decisions can be replayed by `scripts/replay` | ARCHITECTURE.md §4, plan R8 | **Planned** | records carry inputs + `policy.state` | Not built | banner; G-020 |
 | C18 | CEILING-TASK tells the engineer | policy.yaml 1.1.0 comment | **False** | no message in the code | — | comment fixed (1.1.1); POLICY.md says "seen in /route, receipt, log" |
 | C19 | LATENCY-TARGET uses a median | policy.yaml setting name | **False** | `trackers.ts` compares each call | — | comment fixed; POLICY.md explains |

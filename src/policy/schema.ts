@@ -76,6 +76,9 @@ export const PolicyFileSchema = closed({
     FAILOVER: closed({
       errors_before_cooldown: Count,
       cooldown_seconds: Type.Integer({ minimum: 0 }),
+      too_large_cooldown_seconds: Type.Integer({ minimum: 0 }),
+      rate_limited_cooldown_seconds: Type.Integer({ minimum: 0 }),
+      auth_cooldown_seconds: Type.Integer({ minimum: 0 }),
     }),
   }),
 });

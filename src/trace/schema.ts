@@ -1,6 +1,7 @@
 import type { CallEstimate, CallShape, ColdReason, SwitchEstimate } from "../cost/estimator";
 import type { Advice } from "../engines/engine";
 import type { RouteMode, RuleId } from "../policy/decide";
+import type { ErrorClass } from "../policy/errors";
 import type { SwitchLoss } from "../switch";
 import type { ModelRef, RouteInput, ThinkingLevel } from "../types";
 
@@ -8,9 +9,10 @@ import type { ModelRef, RouteInput, ThinkingLevel } from "../types";
  * Bump when a field changes meaning, so old traces can still be read correctly.
  * v2: plugin_loaded.policy. v3: engine advice + policy decision split (engine.output = Advice,
  * policy = rule, blockedBy, why, mode, state); `Decision` removed. v4: engine.inputs.signals.turnsTotal
- * (absolute turn count; training labels need it, `turns` is a 20-turn window).
+ * (absolute turn count; training labels need it, `turns` is a 20-turn window). v5: errorClass on
+ * decision records (FAILOVER by error class, plan T21b).
  */
-export const TRACE_SCHEMA_VERSION = 4;
+export const TRACE_SCHEMA_VERSION = 5;
 
 /** Token counts as the provider reported them through Pi (pi-ai `Usage`). */
 export interface ReportedUsage {
@@ -113,6 +115,8 @@ export interface DecisionRecord {
   readonly actual: ReportedUsage | null;
   readonly outcome: DecisionOutcome;
   readonly error: string | null;
+  /** FAILOVER class of a provider error (outcome "error"); null otherwise. Read from `error`. */
+  readonly errorClass: ErrorClass | null;
   /** From route() to the end of the assistant message, streaming included. */
   readonly requestDurationMs: number | null;
 }

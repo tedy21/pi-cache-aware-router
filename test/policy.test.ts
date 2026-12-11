@@ -59,7 +59,7 @@ describe("the shipped policy (policy/policy.yaml + prices.yaml)", () => {
   const policy = loadPolicy(POLICY_DIR);
 
   it("loads, with tiers cheapest first", () => {
-    expect(policy.version).toBe("1.1.1");
+    expect(policy.version).toBe("1.2.0");
     expect(policy.engine).toBe("rules");
     expect(policy.tiers.map((tier) => [tier.name, tier.rank])).toEqual([
       ["economy", 0],

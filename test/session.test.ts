@@ -64,7 +64,7 @@ describe("RouterSession: records", () => {
     const r = decisions()[0];
     expect(r).toMatchObject({
       seq: 1,
-      schemaVersion: 4,
+      schemaVersion: 5,
       chosen: { ...SONNET, thinkingLevel: "medium" },
       outcome: "completed",
       dispatched: { provider: SONNET.provider, model: SONNET.id, thinkingLevel: "medium" },
@@ -126,7 +126,7 @@ describe("RouterSession: records", () => {
     await session.pluginLoaded({ routerVersion: "0.0.1", piVersion: "1.8.0" });
     expect(sink.records[0]).toMatchObject({
       type: "plugin_loaded",
-      schemaVersion: 4,
+      schemaVersion: 5,
       sessionId: "sess-1",
       piVersion: "1.8.0",
       engine: "rules",
@@ -235,15 +235,43 @@ describe("RouterSession: engine advises, policy decides", () => {
     expect(last()?.policy.state.task.referenceCostUsd).toBeCloseTo(0.0116, 10);
   });
 
-  it("provider errors cool the route down; with no healthy model at its tier or above, it fails loudly", async () => {
+  it("503 errors: retry first, rest after 2 in a row; with no healthy model at its tier or above, it fails loudly", async () => {
     const { call, decisions, last } = setup();
     await call({ taskHints: ["hard:refactor"] }); // OPUS, the only frontier model
-    await call({ reason: "retry" }, 1, { stopReason: "error", errorMessage: "429" });
-    await call({ reason: "retry" }, 1, { stopReason: "error", errorMessage: "429" });
+    await call({ reason: "retry" }, 1, {
+      stopReason: "error",
+      errorMessage: "503 Service Unavailable",
+    });
+    expect(last()).toMatchObject({ outcome: "error", errorClass: "overloaded" });
+    await call({ reason: "retry" }, 1, {
+      stopReason: "error",
+      errorMessage: "503 Service Unavailable",
+    });
     await expect(call({ reason: "retry" })).rejects.toThrow(NoAllowedModelError);
-    expect(last()).toMatchObject({ outcome: "route_failed", chosen: null });
+    expect(last()).toMatchObject({ outcome: "route_failed", chosen: null, errorClass: null });
     expect(last()?.policy.state.coolingDown).toEqual([formatModel(OPUS)]);
     expect(decisions()).toHaveLength(4);
+  });
+
+  it("a 429 rests the route after ONE error (the retry goes elsewhere, or fails loudly)", async () => {
+    const { call, last } = setup();
+    await call({ taskHints: ["hard:refactor"] }); // OPUS
+    await call({ reason: "retry" }, 1, {
+      stopReason: "error",
+      errorMessage: "429 Too Many Requests",
+    });
+    expect(last()).toMatchObject({ outcome: "error", errorClass: "rate_limited" });
+    await expect(call({ reason: "retry" })).rejects.toThrow(NoAllowedModelError);
+  });
+
+  it("a 413 on economy moves the retry UP to frontier at once", async () => {
+    const { call } = setup();
+    await call(); // SONNET (economy)
+    await call({ reason: "retry" }, 1, {
+      stopReason: "error",
+      errorMessage: "413 Request Entity Too Large",
+    });
+    expect(await call({ reason: "retry" })).toMatchObject({ model: OPUS, rule: "FAILOVER" });
   });
 
   it("an economy route cooling down fails over UP to frontier", async () => {

@@ -8,7 +8,7 @@
 # security review. The numbers are starting values; tuning runs (plan T25) may change them before
 # the policy is frozen for the held-out runs (plan T26).
 
-version: "1.1.1"
+version: "1.2.0"
 
 # Which prices.yaml this policy was written against. The router refuses to start if they differ.
 prices_version: "2026-12-09"
@@ -104,8 +104,17 @@ rules:
     misses_in_a_row: 3
     skip_minutes: 30
 
-  # After provider errors (429 rate limit, 5xx overload), rest that route and use another model of
-  # the same tier or higher. Never lower than FLOOR-SENSITIVE allows.
+  # After provider errors, rest that route and use another model of the same tier or higher
+  # (another key of the same model counts as another model). Never lower than FLOOR-SENSITIVE
+  # allows; if nothing is left, the request fails with a clear error. The error class is read from
+  # Pi's error text (src/policy/errors.ts):
+  #   overloaded (5xx) and other errors: retry first, rest after errors_before_cooldown in a row.
+  #   too_large (413, context too long): rest after ONE error; retrying the same model cannot help.
+  #   rate_limited (429, quota): rest after ONE error; Pi backs off, the retry uses the next model/key.
+  #   auth (401/403, no credentials): rest after ONE error; this route will not work this session.
   FAILOVER:
     errors_before_cooldown: 2
     cooldown_seconds: 60
+    too_large_cooldown_seconds: 600
+    rate_limited_cooldown_seconds: 60
+    auth_cooldown_seconds: 3600

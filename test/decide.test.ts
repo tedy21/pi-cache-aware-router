@@ -394,17 +394,17 @@ describe("engine advice on a warm cache", () => {
 
 describe("trackers", () => {
   it("FAILOVER: errors in a row put a model in cooldown; it ends after cooldown_seconds", () => {
-    let tracks = recordHealth(POLICY, new Map(), LIGHTNING, true, 0);
+    let tracks = recordHealth(POLICY, new Map(), LIGHTNING, "overloaded", 0);
     expect(isCoolingDown(tracks, LIGHTNING, 0)).toBe(false);
-    tracks = recordHealth(POLICY, tracks, LIGHTNING, true, 1_000);
+    tracks = recordHealth(POLICY, tracks, LIGHTNING, "overloaded", 1_000);
     expect(isCoolingDown(tracks, LIGHTNING, 1_000)).toBe(true);
     expect(isCoolingDown(tracks, LIGHTNING, 61_000)).toBe(false);
   });
 
   it("FAILOVER: a success in between resets the count", () => {
-    let tracks = recordHealth(POLICY, new Map(), LIGHTNING, true, 0);
-    tracks = recordHealth(POLICY, tracks, LIGHTNING, false, 1);
-    tracks = recordHealth(POLICY, tracks, LIGHTNING, true, 2);
+    let tracks = recordHealth(POLICY, new Map(), LIGHTNING, "overloaded", 0);
+    tracks = recordHealth(POLICY, tracks, LIGHTNING, null, 1);
+    tracks = recordHealth(POLICY, tracks, LIGHTNING, "overloaded", 2);
     expect(isCoolingDown(tracks, LIGHTNING, 2)).toBe(false);
   });
 

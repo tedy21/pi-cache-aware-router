@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "status": "prior",
+  "features": [
+    "failedCommands",
+    "failingTestTurns",
+    "repeatedEdit",
+    "cleanRun",
+    "turns",
+    "logContext",
+    "hardHint",
+    "easyHint"
+  ],
+  "weights": [5.0, 3.0, 2.0, -3.0, 0.0, 0.5, 1.5, -1.0],
+  "bias": -0.8,
+  "thresholds": {
+    "up": 0.6,
+    "down": 0.25
+  },
+  "trainedOn": null,
+  "note": "PRIOR, NOT TRAINED (2026-12-11). Set by hand to roughly match the rules engine; no real traces exist yet (no provider keys). At a 20k-token context: no signal p=0.39 (stay); 1 failed command p=0.64, failing tests in 2 of the last 3 turns p=0.83, a hard-task hint p=0.74 (step up); 3+ clean turns p<=0.21, an easy-task hint p=0.19 (step down). Replace with scripts/train-logistic.ts on tuning traces (plan T25)."
+}

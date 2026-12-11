@@ -22,7 +22,7 @@ export interface EngineInput {
   /** Pi's estimate of the context size; null when unknown (first call, right after compaction). */
   readonly contextTokens: number | null;
   /** Run signals (collector.ts). Paths touched are left out: floors are the policy's job only. */
-  readonly signals: Omit<SignalSnapshot, "pathsTouched">;
+  readonly signals: Pick<SignalSnapshot, "failedCommandsInARow" | "turns">;
   /** Why the current model's cache is cold, or null when warm. */
   readonly cacheCold: ColdReason | null;
   /** Hint ids from the latest user message (hints.ts), e.g. "hard:refactor". */

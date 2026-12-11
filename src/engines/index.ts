@@ -4,25 +4,19 @@
  */
 import type { Policy } from "../policy/load";
 import type { Engine, EngineTiers } from "./engine";
+import { LogisticEngine, loadWeights } from "./logistic";
 import { RulesEngine } from "./rules";
-
-export class EngineNotAvailableError extends Error {
-  constructor(name: string) {
-    super(`policy.yaml asks for engine "${name}", which is not built yet (plan T23).`);
-    this.name = "EngineNotAvailableError";
-  }
-}
 
 export function engineTiers(policy: Policy): EngineTiers {
   return { names: policy.tiers.map((t) => t.name), start: policy.start.tier.name };
 }
 
-/** Throws for an engine that does not exist yet: a loud load failure, never a silent default. */
+/** A bad weights file throws (WeightsError): a loud load failure, never a silent default. */
 export function createEngine(policy: Policy): Engine {
   switch (policy.engine) {
     case "rules":
       return new RulesEngine(engineTiers(policy));
     case "logistic":
-      throw new EngineNotAvailableError(policy.engine);
+      return new LogisticEngine(engineTiers(policy), loadWeights());
   }
 }

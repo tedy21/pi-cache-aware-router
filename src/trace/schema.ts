@@ -7,9 +7,10 @@ import type { ModelRef, RouteInput, ThinkingLevel } from "../types";
 /**
  * Bump when a field changes meaning, so old traces can still be read correctly.
  * v2: plugin_loaded.policy. v3: engine advice + policy decision split (engine.output = Advice,
- * policy = rule, blockedBy, why, mode, state); `Decision` removed.
+ * policy = rule, blockedBy, why, mode, state); `Decision` removed. v4: engine.inputs.signals.turnsTotal
+ * (absolute turn count; training labels need it, `turns` is a 20-turn window).
  */
-export const TRACE_SCHEMA_VERSION = 3;
+export const TRACE_SCHEMA_VERSION = 4;
 
 /** Token counts as the provider reported them through Pi (pi-ai `Usage`). */
 export interface ReportedUsage {

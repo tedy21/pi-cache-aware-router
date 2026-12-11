@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "check": "npm run format:check && npm run lint && npm run typecheck && npm run test",
     "docker:build": "docker build -t pi-router-dev:1.8.0 docker/",
-    "pi": "scripts/pi-docker.sh"
+    "pi": "scripts/pi-docker.sh",
+    "train:logistic": "jiti scripts/train-logistic.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",

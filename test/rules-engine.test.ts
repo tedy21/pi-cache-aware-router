@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { SwitchEstimate } from "../src/cost/estimator";
 import type { EngineInput } from "../src/engines/engine";
 import { HINT_IDS, latestUserText, taskHints } from "../src/engines/hints";
-import { createEngine, EngineNotAvailableError, engineTiers } from "../src/engines/index";
+import { createEngine, engineTiers } from "../src/engines/index";
 import type { EngineRuleId } from "../src/engines/rules";
 import { ENGINE_RULE_IDS, RulesEngine } from "../src/engines/rules";
 import type { PolicyInput, TurnSummary } from "../src/policy/decide";
@@ -256,7 +256,7 @@ describe("construction", () => {
   it("createEngine follows `engine:` in the policy", () => {
     expect(createEngine(POLICY).name).toBe("rules");
     const logistic: Policy = { ...POLICY, engine: "logistic" };
-    expect(() => createEngine(logistic)).toThrow(EngineNotAvailableError);
+    expect(createEngine(logistic).name).toBe("logistic");
   });
 
   it("rejects a start tier that is not a tier", () => {

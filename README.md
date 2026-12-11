@@ -31,7 +31,7 @@ Keys are read from `./.env` (copy `.env.example`); if the file is missing, Pi st
 
 The router is the virtual model `copperline/auto`. Its settings are in two files a non-engineer can read: [`policy/policy.yaml`](policy/policy.yaml) (allowed models by tier, floors, step-up/step-down and no-switch rules) and [`policy/prices.yaml`](policy/prices.yaml) (reference prices with source and evidence label). The router refuses to load if either file is invalid and lists every problem.
 
-Before every model request, the engine named in `policy.yaml` (`rules` for now) *advises* a tier, and the policy rules *decide*; floors, cooldowns and the stay-versus-switch cost check are never overridden by the engine. Each decision is one JSONL record holding the engine's input and advice, the policy rule that decided (and any it held back), the cost estimate and the actual usage. No prompt text is recorded: task text only reaches the engine as keyword hint ids (`hard:refactor`, `easy:typo`).
+Before every model request, the engine named in `policy.yaml` (`rules`, or `logistic`: a small regression whose shipped weights are a labelled prior until trained with `npm run train:logistic`) *advises* a tier, and the policy rules *decide*; floors, cooldowns and the stay-versus-switch cost check are never overridden by the engine. Each decision is one JSONL record holding the engine's input and advice, the policy rule that decided (and any it held back), the cost estimate and the actual usage. No prompt text is recorded: task text only reaches the engine as keyword hint ids (`hard:refactor`, `easy:typo`).
 
 Inside Pi:
 

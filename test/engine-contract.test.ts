@@ -1,12 +1,13 @@
 /**
- * The contract every engine must keep (BRIEF R2: same suite on both engines). T23 adds the
- * logistic engine to ENGINES; nothing else in this file should need to change.
+ * The contract every engine must keep (BRIEF R2: same suite on both engines). Trained weights must
+ * pass it too: retraining that breaks a property here is caught before it ships.
  */
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Engine, EngineInput, EngineTiers } from "../src/engines/engine";
 import { HINT_IDS } from "../src/engines/hints";
 import { engineTiers } from "../src/engines/index";
+import { LogisticEngine, loadWeights } from "../src/engines/logistic";
 import { RulesEngine } from "../src/engines/rules";
 import type { TurnSummary } from "../src/policy/decide";
 import { loadPolicy } from "../src/policy/load";
@@ -15,6 +16,7 @@ import { THINKING_LEVELS } from "../src/types";
 const TIERS = engineTiers(loadPolicy(join(import.meta.dirname, "..", "policy")));
 const ENGINES: readonly (readonly [string, (tiers: EngineTiers) => Engine])[] = [
   ["rules", (tiers) => new RulesEngine(tiers)],
+  ["logistic", (tiers) => new LogisticEngine(tiers, loadWeights())],
 ];
 
 const CLEAN: TurnSummary = { testsFailed: false, editedRegions: [], clean: true };

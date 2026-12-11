@@ -8,7 +8,7 @@ import { JsonlFileSink } from "../src/trace/writer";
 function loaded(n: number): PluginLoadedRecord {
   return {
     type: "plugin_loaded",
-    schemaVersion: 3,
+    schemaVersion: 4,
     ts: `t${String(n)}`,
     sessionId: "s",
     routerVersion: "0.0.1",

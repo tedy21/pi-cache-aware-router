@@ -33,8 +33,10 @@ export const MAX_TURNS = 20;
 export interface SignalSnapshot {
   readonly pathsTouched: readonly string[];
   readonly failedCommandsInARow: number;
-  /** Finished turns, oldest first. */
+  /** Finished turns, oldest first (the last MAX_TURNS only). */
   readonly turns: readonly TurnSummary[];
+  /** Turns finished in this session, all of them: places `turns` on an absolute scale (training). */
+  readonly turnsTotal: number;
 }
 
 export function isTestCommand(command: string): boolean {
@@ -46,6 +48,7 @@ export class SignalCollector {
   private readonly paths = new Set<string>();
   private failedInARow = 0;
   private turns: TurnSummary[] = [];
+  private turnsTotal = 0;
   private turn = { failedCommand: false, testsFailed: false, regions: new Set<string>() };
 
   /** tool_execution_start: arguments arrive here, results at toolEnd. */
@@ -94,6 +97,7 @@ export class SignalCollector {
       editedRegions: [...t.regions].sort(),
       clean: !t.failedCommand && !t.testsFailed,
     });
+    this.turnsTotal += 1;
     if (this.turns.length > MAX_TURNS) this.turns = this.turns.slice(-MAX_TURNS);
     this.turn = { failedCommand: false, testsFailed: false, regions: new Set() };
   }
@@ -103,6 +107,7 @@ export class SignalCollector {
       pathsTouched: [...this.paths].sort(),
       failedCommandsInARow: this.failedInARow,
       turns: [...this.turns],
+      turnsTotal: this.turnsTotal,
     };
   }
 }

@@ -37,6 +37,8 @@ export interface RouteInput {
       readonly editedRegions: readonly string[];
       readonly clean: boolean;
     }[];
+    /** All turns finished so far (`turns` keeps only the latest 20). */
+    readonly turnsTotal: number;
   };
   /**
    * Seconds since the previous routed request *started*. Provider cache lifetimes are measured

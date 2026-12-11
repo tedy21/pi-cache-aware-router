@@ -64,7 +64,7 @@ describe("RouterSession: records", () => {
     const r = decisions()[0];
     expect(r).toMatchObject({
       seq: 1,
-      schemaVersion: 3,
+      schemaVersion: 4,
       chosen: { ...SONNET, thinkingLevel: "medium" },
       outcome: "completed",
       dispatched: { provider: SONNET.provider, model: SONNET.id, thinkingLevel: "medium" },
@@ -126,7 +126,7 @@ describe("RouterSession: records", () => {
     await session.pluginLoaded({ routerVersion: "0.0.1", piVersion: "1.8.0" });
     expect(sink.records[0]).toMatchObject({
       type: "plugin_loaded",
-      schemaVersion: 3,
+      schemaVersion: 4,
       sessionId: "sess-1",
       piVersion: "1.8.0",
       engine: "rules",
@@ -149,6 +149,7 @@ describe("RouterSession: records", () => {
       pathsTouched: ["auth/token.py", "pytest/"],
       failedCommandsInARow: 1,
       turns: [{ testsFailed: true, editedRegions: [], clean: false }],
+      turnsTotal: 1,
     });
   });
 });

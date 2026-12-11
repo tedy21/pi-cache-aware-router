@@ -16,9 +16,16 @@ import { loadConfig } from "./config";
 import { latestUserText, taskHints } from "./engines/hints";
 import { createEngine } from "./engines/index";
 import { loadPolicy } from "./policy/load";
+import { renderReceipt, writeReceipt } from "./receipt";
 import type { AssistantResult, RouteRequestInput } from "./session";
 import { RouterSession } from "./session";
 import { JsonlFileSink } from "./trace/writer";
+import {
+  describeModeChange,
+  explainDecisions,
+  parseRouteArgs,
+  ROUTE_USAGE,
+} from "./ui/route-command";
 import { formatModel } from "./types";
 import { ROUTER_VERSION } from "./version";
 
@@ -41,7 +48,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
   async function sessionFor(ctx: ExtensionContext): Promise<RouterSession> {
     const sessionId = ctx.sessionManager.getSessionId();
     if (session?.sessionId === sessionId) return session;
-    await session?.close();
+    if (session !== null) await finish(session, ctx);
     session = new RouterSession(sessionId, {
       sink: new JsonlFileSink(join(config.traceDir, `${sessionId}.jsonl`)),
       now: () => Date.now(),
@@ -57,6 +64,67 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     if (ctx.hasUI) ctx.ui.notify(text, "error");
     else process.stderr.write(`${text}\n`);
   }
+
+  /** Text for the engineer: the UI when there is one, stderr otherwise (stdout is Pi's output). */
+  function tell(ctx: ExtensionContext, text: string, level: "info" | "warning" | "error" = "info") {
+    if (ctx.hasUI) ctx.ui.notify(text, level);
+    else process.stderr.write(`${text}\n`);
+  }
+
+  /** End of a task: write any pending decision, then its receipt (BRIEF R7). */
+  async function finish(current: RouterSession, ctx: ExtensionContext): Promise<string | null> {
+    try {
+      await current.close();
+      if (current.records.length === 0) return null;
+      return await writeReceipt(config.traceDir, current.receipt());
+    } catch (error: unknown) {
+      reportTraceFailure(ctx, error);
+      return null;
+    }
+  }
+
+  pi.registerCommand("route", {
+    description: "Explain routing; /route off | on | pin <provider/model> | receipt",
+    getArgumentCompletions: (prefix) => {
+      const items = ["off", "on", "pin", "receipt", "help"]
+        .filter((verb) => verb.startsWith(prefix.trim()))
+        .map((verb) => ({ value: verb, label: verb }));
+      return items.length > 0 ? items : null;
+    },
+    handler: async (args, ctx) => {
+      const current = await sessionFor(ctx);
+      const command = parseRouteArgs(args, policy);
+      switch (command.kind) {
+        case "status":
+          tell(ctx, explainDecisions(current.records, current.mode, policy));
+          return;
+        case "set":
+          current.mode = command.mode;
+          tell(ctx, describeModeChange(command.mode, policy));
+          return;
+        case "receipt": {
+          await current.close();
+          const path = await writeReceipt(config.traceDir, current.receipt()).catch(
+            (error: unknown) => {
+              reportTraceFailure(ctx, error);
+              return null;
+            },
+          );
+          tell(
+            ctx,
+            `${renderReceipt(current.receipt())}${path === null ? "" : `\nWritten to ${path}`}`,
+          );
+          return;
+        }
+        case "help":
+          tell(ctx, ROUTE_USAGE);
+          return;
+        case "error":
+          tell(ctx, command.message, "warning");
+          return;
+      }
+    },
+  });
 
   pi.on("session_start", async (_event, ctx) => {
     const current = await sessionFor(ctx);
@@ -145,9 +213,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
-    await session?.close().catch((error: unknown) => {
-      reportTraceFailure(ctx, error);
-    });
+    if (session !== null) await finish(session, ctx);
     session = null;
   });
 }

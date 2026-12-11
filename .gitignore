@@ -45,3 +45,6 @@ interim/world/scenarios/*/sealed/
 *.sealed.zip
 interim/world/v0.2.0/scenarios/*/sealed/
 interim/world/v0.3.0/scenarios/*/sealed/
+
+# Interview notes quote sealed halves
+INTERVIEW_PREP.md

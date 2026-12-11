@@ -33,11 +33,25 @@ The router is the virtual model `copperline/auto`. Its settings are in two files
 
 Before every model request, the engine named in `policy.yaml` (`rules` for now) *advises* a tier, and the policy rules *decide*; floors, cooldowns and the stay-versus-switch cost check are never overridden by the engine. Each decision is one JSONL record holding the engine's input and advice, the policy rule that decided (and any it held back), the cost estimate and the actual usage. No prompt text is recorded: task text only reaches the engine as keyword hint ids (`hard:refactor`, `easy:typo`).
 
+Inside Pi:
+
+| Command | What it does |
+|---|---|
+| `/route` | Explains the latest decisions in plain words: model, rule, why, engine advice |
+| `/route off` | Routing off: every call goes to the policy's `off_model` (configuration A) |
+| `/route on` | Routing back on |
+| `/route pin <provider/model>` | Every call goes to that allowed model |
+| `/route receipt` | Writes and shows this task's receipt (also written automatically when the session ends) |
+
+Floors (`payments/`, `auth/`) still apply when routing is off or pinned. Receipts go next to the traces as `<session-id>.receipt.json` and `.receipt.txt`. Their pinned-A figure is an estimate (this task's tokens repriced at A's list prices), and is labelled as one.
+
 ```bash
 scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"
 # traces: .sandbox/.router/traces/<session-id>.jsonl   (override with ROUTER_TRACE_DIR)
 # another policy folder: ROUTER_POLICY_DIR=/path/inside/container
 ```
+
+Container integration test for `/route` and the receipt (no keys needed): `scripts/route-integration.py`.
 
 ## Safety
 

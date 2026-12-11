@@ -25,6 +25,9 @@ fi
 tty_args=()
 if [[ -t 0 && -t 1 ]]; then
   tty_args=(-it)
+elif [[ ! -t 0 ]]; then
+  # Piped stdin (RPC mode, `git diff | pi -p ...`): keep it attached, without a TTY.
+  tty_args=(-i)
 fi
 
 # Router settings (not secrets) pass through from the host when set; unset ones are not passed.

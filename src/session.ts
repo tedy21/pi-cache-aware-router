@@ -22,6 +22,8 @@ import {
   recordHealth,
   recordLatency,
 } from "./policy/trackers";
+import type { Receipt } from "./receipt";
+import { buildReceipt } from "./receipt";
 import { SignalCollector } from "./signals/collector";
 import { switchLosses } from "./switch";
 import type {
@@ -109,7 +111,8 @@ export class RouterSession {
   readonly signals = new SignalCollector();
   private compactedSinceLastCall = false;
 
-  private mode: RouteMode = { kind: "auto" };
+  private routeMode: RouteMode = { kind: "auto" };
+  private readonly decisions: DecisionRecord[] = [];
   private switches = 0;
   private turnsSinceLastSwitch: number | null = null;
   private referenceCost = 0;
@@ -122,6 +125,14 @@ export class RouterSession {
   ) {}
 
   /** The policy's start model: what the first call uses when nothing else applies. */
+  /** `/route off|on|pin`: takes effect on the next call. */
+  get mode(): RouteMode {
+    return this.routeMode;
+  }
+  set mode(mode: RouteMode) {
+    this.routeMode = mode;
+  }
+
   get startModel(): ModelRef | null {
     return this.deps.policy.start.tier.models[0] ?? null;
   }
@@ -323,7 +334,7 @@ export class RouterSession {
         outputTokens: usage.output,
       };
     }
-    await this.deps.sink.write(
+    await this.writeDecision(
       this.record(pending, {
         outcome,
         error: result.errorMessage ?? null,
@@ -370,9 +381,32 @@ export class RouterSession {
     const pending = this.pending;
     if (pending === null) return;
     this.pending = null;
-    await this.deps.sink.write(
+    await this.writeDecision(
       this.record(pending, { outcome, error, dispatched: null, actual: null }),
     );
+  }
+
+  /** Kept in memory too: `/route` and the receipt read them without re-reading the trace file. */
+  private async writeDecision(record: DecisionRecord): Promise<void> {
+    this.decisions.push(record);
+    await this.deps.sink.write(record);
+  }
+
+  /** Decision records written so far in this task, oldest first. */
+  get records(): readonly DecisionRecord[] {
+    return this.decisions;
+  }
+
+  /** The receipt for this task so far (BRIEF R7). */
+  receipt(): Receipt {
+    return buildReceipt({
+      sessionId: this.sessionId,
+      policy: this.deps.policy,
+      engine: this.deps.engine.name,
+      mode: this.mode,
+      records: this.decisions,
+      nowMs: this.deps.now(),
+    });
   }
 
   private record(

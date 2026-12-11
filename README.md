@@ -22,7 +22,14 @@ scripts/harbor-run.sh <A|B|Best> <task-id> <tune|heldout>
 # e.g. scripts/harbor-run.sh Best BerriAI__litellm-14715 tune
 ```
 
-A = Pi pinned to `off_model`, B = Pi pinned to the first economy model, Best = `copperline/auto`. All three use the same agent (`harbor_agent/copperline_pi.py`), so all three write decision traces to `jobs/<job>/<trial>/agent/copperline-traces/`. _Still to add: one install command for using the plugin outside Harbor (T30c)._
+A = Pi pinned to `off_model`, B = Pi pinned to the first economy model, Best = `copperline/auto`. All three use the same agent (`harbor_agent/copperline_pi.py`), so all three write decision traces to `jobs/<job>/<trial>/agent/copperline-traces/`. After each run, copy it into the repository and regenerate the results (fails if any held-out id lacks a run for A, B or Best):
+
+```
+npm run collect -- jobs/<job-name>
+npm run results            # writes RESULTS.md; `npm run results -- --check` verifies it
+```
+
+_Still to add: one install command for using the plugin outside Harbor (T30c)._
 
 ## Run Pi in the container (development)
 

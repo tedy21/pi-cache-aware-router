@@ -1,0 +1,7 @@
+job: tune-Best-BerriAI__litellm-14715-p1.2.0-20261211T212621Z
+trial: BerriAI__litellm-14715__Df9ehQn
+purpose: tune
+config: Best
+task: BerriAI__litellm-14715
+policy: 1.2.0
+pi_session: pi-session.jsonl

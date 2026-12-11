@@ -19,7 +19,9 @@
     "docker:build": "docker build -t pi-router-dev:1.8.0 docker/",
     "pi": "scripts/pi-docker.sh",
     "train:logistic": "jiti scripts/train-logistic.ts",
-    "audit:traces": "jiti scripts/audit-traces.ts"
+    "audit:traces": "jiti scripts/audit-traces.ts",
+    "collect": "jiti scripts/collect-run.ts",
+    "results": "jiti scripts/results.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",

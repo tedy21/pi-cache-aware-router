@@ -1,9 +1,15 @@
-import type { CallEstimate, CallShape, SwitchEstimate } from "../cost/estimator";
+import type { CallEstimate, CallShape, ColdReason, SwitchEstimate } from "../cost/estimator";
+import type { Advice } from "../engines/engine";
+import type { RouteMode, RuleId } from "../policy/decide";
 import type { SwitchLoss } from "../switch";
-import type { Decision, ModelRef, RouteInput, ThinkingLevel } from "../types";
+import type { ModelRef, RouteInput, ThinkingLevel } from "../types";
 
-/** Bump when a field changes meaning, so old traces can still be read correctly. */
-export const TRACE_SCHEMA_VERSION = 2;
+/**
+ * Bump when a field changes meaning, so old traces can still be read correctly.
+ * v2: plugin_loaded.policy. v3: engine advice + policy decision split (engine.output = Advice,
+ * policy = rule, blockedBy, why, mode, state); `Decision` removed.
+ */
+export const TRACE_SCHEMA_VERSION = 3;
 
 /** Token counts as the provider reported them through Pi (pi-ai `Usage`). */
 export interface ReportedUsage {
@@ -71,13 +77,21 @@ export interface DecisionRecord {
   readonly seq: number;
   readonly engine: {
     readonly name: string;
+    /** Engine input = these + policy.state.currentTier + policy.state.cacheCold. */
     readonly inputs: RouteInput;
-    readonly output: Decision | null;
+    /** The engine's advice; null when the engine threw (see `error`) or the route failed first. */
+    readonly output: Advice | null;
+    readonly error: string | null;
   };
+  /** The policy engine's decision: the one rule that decided, and what it held back. */
   readonly policy: {
-    readonly rule: string | null;
-    /** The skeleton has no separate policy layer yet (T18). */
-    readonly outcome: "not_implemented";
+    /** Null when no decision was possible (outcome route_failed). */
+    readonly rule: RuleId | null;
+    readonly blockedBy: readonly RuleId[];
+    readonly why: string | null;
+    readonly mode: RouteMode;
+    /** Everything else the policy read, so scripts/replay can re-run a new policy on this record. */
+    readonly state: PolicyState;
   };
   readonly previous: ModelRef | null;
   readonly chosen: (ModelRef & { readonly thinkingLevel: ThinkingLevel }) | null;
@@ -100,6 +114,23 @@ export interface DecisionRecord {
   readonly error: string | null;
   /** From route() to the end of the assistant message, streaming included. */
   readonly requestDurationMs: number | null;
+}
+
+/** The per-task state the policy read for one decision (besides inputs, advice and estimate). */
+export interface PolicyState {
+  /** Tier of the previous model; null on the first call or when it is no longer allowed. */
+  readonly currentTier: string | null;
+  readonly cacheCold: ColdReason | null;
+  /** One Pi session = one task (Harbor runs one task per session). */
+  readonly task: {
+    readonly switches: number;
+    readonly turnsSinceLastSwitch: number | null;
+    readonly referenceCostUsd: number;
+  };
+  /** FAILOVER: models cooling down at decision time ("provider/model-id"). */
+  readonly coolingDown: readonly string[];
+  /** LATENCY-TARGET: models skipped for step-ups at decision time. */
+  readonly slow: readonly string[];
 }
 
 /**

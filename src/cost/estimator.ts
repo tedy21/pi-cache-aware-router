@@ -164,3 +164,26 @@ function checkShape(shape: CallShape): void {
     }
   }
 }
+
+/** The token counts of a finished call, as the provider reported them. */
+export interface CallUsage {
+  readonly uncachedInput: number;
+  readonly cacheRead: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+}
+
+/**
+ * What a finished call would cost at the reference (list) prices in prices.yaml. Our calls are
+ * free-tier, so this is the number CEILING-TASK compares, not money spent. Cache writes are priced
+ * at `cache_write`, uncached input at `input` (SOURCES M9: one rate per token).
+ */
+export function referenceCostUsd(price: CallPrice, usage: CallUsage): number {
+  return (
+    (usage.uncachedInput * price.input +
+      usage.cacheRead * price.cache_read +
+      usage.cacheWrite * price.cache_write +
+      usage.output * price.output) /
+    PER_MILLION
+  );
+}

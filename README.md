@@ -27,11 +27,11 @@ scripts/pi-docker.sh              # interactive Pi; working folder is ./.sandbox
 
 Keys are read from `./.env` (copy `.env.example`); if the file is missing, Pi starts with no credentials.
 
-## Try the router (skeleton, T07 + policy loader, T16)
+## Try the router
 
 The router is the virtual model `copperline/auto`. Its settings are in two files a non-engineer can read: [`policy/policy.yaml`](policy/policy.yaml) (allowed models by tier, floors, step-up/step-down and no-switch rules) and [`policy/prices.yaml`](policy/prices.yaml) (reference prices with source and evidence label). The router refuses to load if either file is invalid and lists every problem.
 
-For now it never switches: it starts on the first model of the policy's `start.tier` and then stays on the model that answered last, writing one JSONL record per decision.
+Before every model request, the engine named in `policy.yaml` (`rules` for now) *advises* a tier, and the policy rules *decide*; floors, cooldowns and the stay-versus-switch cost check are never overridden by the engine. Each decision is one JSONL record holding the engine's input and advice, the policy rule that decided (and any it held back), the cost estimate and the actual usage. No prompt text is recorded: task text only reaches the engine as keyword hint ids (`hard:refactor`, `easy:typo`).
 
 ```bash
 scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"

@@ -8,12 +8,12 @@ import { JsonlFileSink } from "../src/trace/writer";
 function loaded(n: number): PluginLoadedRecord {
   return {
     type: "plugin_loaded",
-    schemaVersion: 2,
+    schemaVersion: 3,
     ts: `t${String(n)}`,
     sessionId: "s",
     routerVersion: "0.0.1",
     piVersion: "1.8.0",
-    engine: "skeleton-stay",
+    engine: "rules",
     defaultModel: null,
     policy: { version: "1.0.0", pricesVersion: "2026-12-09", sha256: "0".repeat(64) },
   };

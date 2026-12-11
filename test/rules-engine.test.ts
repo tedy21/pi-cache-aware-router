@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { SwitchEstimate } from "../src/cost/estimator";
 import type { EngineInput } from "../src/engines/engine";
-import { HINT_IDS, taskHints } from "../src/engines/hints";
+import { HINT_IDS, latestUserText, taskHints } from "../src/engines/hints";
 import { createEngine, EngineNotAvailableError, engineTiers } from "../src/engines/index";
 import type { EngineRuleId } from "../src/engines/rules";
 import { ENGINE_RULE_IDS, RulesEngine } from "../src/engines/rules";
@@ -76,6 +76,31 @@ describe("taskHints", () => {
 
   it("hint ids are unique", () => {
     expect(new Set(HINT_IDS).size).toBe(HINT_IDS.length);
+  });
+});
+
+describe("latestUserText", () => {
+  it("reads the LATEST user message: string content or the text parts of a list", () => {
+    expect(
+      latestUserText([
+        { role: "user", content: "first task" },
+        { role: "assistant", content: [] },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "refactor this" },
+            { type: "image", data: "..." },
+            { type: "text", text: "please" },
+          ],
+        },
+        { role: "toolResult", content: [{ type: "text", text: "trivial" }] },
+      ]),
+    ).toBe("refactor this\nplease");
+  });
+
+  it("is empty when there is no user message or its content is odd", () => {
+    expect(latestUserText([])).toBe("");
+    expect(latestUserText([{ role: "user", content: 42 }])).toBe("");
   });
 });
 

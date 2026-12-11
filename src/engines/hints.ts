@@ -58,3 +58,31 @@ export function hasHard(hints: readonly string[]): boolean {
 export function hasEasy(hints: readonly string[]): boolean {
   return hints.some((h) => h.startsWith("easy:"));
 }
+
+/**
+ * Text of the latest user message in Pi's request (pi-ai `UserMessage`: content is a string or a
+ * list of text and image parts). Structural, so no Pi import. "" when there is none.
+ */
+export function latestUserText(
+  messages: readonly { readonly role: string; readonly content?: unknown }[],
+): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message?.role !== "user") continue;
+    const content = message.content;
+    if (typeof content === "string") return content;
+    if (!Array.isArray(content)) return "";
+    return content
+      .map((part: unknown) =>
+        part !== null &&
+        typeof part === "object" &&
+        (part as { type?: unknown }).type === "text" &&
+        typeof (part as { text?: unknown }).text === "string"
+          ? (part as { text: string }).text
+          : "",
+      )
+      .filter((text) => text !== "")
+      .join("\n");
+  }
+  return "";
+}

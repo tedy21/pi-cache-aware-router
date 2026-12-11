@@ -13,12 +13,12 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config";
-import { loadPolicy, priceOf, tierOf } from "./policy/load";
-import type { AssistantResult } from "./session";
+import { latestUserText, taskHints } from "./engines/hints";
+import { createEngine } from "./engines/index";
+import { loadPolicy } from "./policy/load";
+import type { AssistantResult, RouteRequestInput } from "./session";
 import { RouterSession } from "./session";
-import { SKELETON_ENGINE_NAME } from "./skeleton";
 import { JsonlFileSink } from "./trace/writer";
-import type { RouteInput } from "./types";
 import { formatModel } from "./types";
 import { ROUTER_VERSION } from "./version";
 
@@ -33,7 +33,8 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
   // Throws PolicyError listing every problem: Pi then reports the extension as failed to load.
   // Routing on a half-read policy would be worse than no router.
   const policy = loadPolicy(config.policyDir);
-  const defaultModel = policy.start.tier.models[0] ?? null;
+  // Throws for an engine that does not exist yet (e.g. `engine: logistic` before T23): same rule.
+  const engine = createEngine(policy);
   let session: RouterSession | null = null;
 
   /** One RouterSession per Pi session; a new session id flushes the old one first. */
@@ -44,12 +45,8 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     session = new RouterSession(sessionId, {
       sink: new JsonlFileSink(join(config.traceDir, `${sessionId}.jsonl`)),
       now: () => Date.now(),
-      defaultModel,
-      prices: {
-        allowed: policy.tiers.flatMap((tier) => tier.models),
-        lookup: (model) =>
-          tierOf(policy, model) === undefined ? undefined : priceOf(policy, model),
-      },
+      policy,
+      engine,
     });
     return session;
   }
@@ -64,17 +61,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
   pi.on("session_start", async (_event, ctx) => {
     const current = await sessionFor(ctx);
     await current
-      .pluginLoaded({
-        routerVersion: ROUTER_VERSION,
-        piVersion: PI_VERSION,
-        engine: SKELETON_ENGINE_NAME,
-        defaultModel,
-        policy: {
-          version: policy.version,
-          pricesVersion: policy.pricesVersion,
-          sha256: policy.sha256,
-        },
-      })
+      .pluginLoaded({ routerVersion: ROUTER_VERSION, piVersion: PI_VERSION })
       .catch((error: unknown) => {
         reportTraceFailure(ctx, error);
       });
@@ -87,7 +74,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     thinkingLevels: ["off", "low", "medium", "high"],
     async route(request, ctx) {
       const current = await sessionFor(ctx);
-      const input: Omit<RouteInput, "secondsSinceLastRequestStart" | "signals"> = {
+      const input: RouteRequestInput = {
         reason: request.reason,
         requestedThinkingLevel: request.thinkingLevel,
         previous:
@@ -99,6 +86,8 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
               },
         contextTokens: ctx.getContextUsage()?.tokens ?? null,
         messageCount: request.messages.length,
+        // Task text becomes hint ids here and goes no further (src/engines/hints.ts).
+        taskHints: taskHints(latestUserText(request.messages)),
       };
 
       // Throws (after recording route_failed) when no decision is possible. Pi then ends the
@@ -147,7 +136,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     );
   });
   pi.on("turn_end", async (_event, ctx) => {
-    (await sessionFor(ctx)).signals.turnEnd();
+    (await sessionFor(ctx)).turnEnd();
   });
 
   // A compaction rewrites the prompt prefix: the next call's cache is cold (BRIEF R5, SOURCES M17).

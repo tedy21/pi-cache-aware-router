@@ -160,7 +160,7 @@ export function decide(policy: Policy, input: PolicyInput): PolicyDecision {
   if (current === null || currentTier === undefined) {
     let tier = policy.start.tier;
     let rule: RuleId = "START";
-    let why = `First call: start tier ${tier.name}.`;
+    let why = `First call: start tier ${tier.name}, effort ${policy.start.effort}.`;
     const advised =
       input.recommendation === null ? undefined : findTier(policy, input.recommendation.tier);
     if (advised !== undefined && advised.rank !== tier.rank) {
@@ -177,7 +177,9 @@ export function decide(policy: Policy, input: PolicyInput): PolicyDecision {
       rule = "FLOOR-SENSITIVE";
       why = `First call raised to the ${tier.name} floor${floorNote}.`;
     }
-    return result(pickModel(tier, input, rule), rule, why);
+    // START uses the policy's start effort; a followed advice (COLD-CACHE) brings its own.
+    const effort = rule === "COLD-CACHE" ? advisedEffort : effortFor(policy.start.effort);
+    return result(pickModel(tier, input, rule), rule, why, effort);
   }
 
   // FAILOVER: the current route is cooling down after errors. Same tier or higher, never lower.

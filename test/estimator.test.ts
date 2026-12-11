@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { CacheState, CallPrice, CallShape } from "../src/cost/estimator";
-import { coldReasonFor, estimateSwitch, priceCall } from "../src/cost/estimator";
+import { coldReasonFor, estimateSwitch, priceCall, referenceCostUsd } from "../src/cost/estimator";
 import { loadPolicy, priceOf } from "../src/policy/load";
 
 /** The brief's example: frontier at base price P, read 0.05x, write 1.25x (SOURCES M5, M6). */
@@ -150,5 +150,22 @@ describe("our real pair (policy/prices.yaml 2026-12-09)", () => {
     expect(estimate.switchTo.usd.total).toBeCloseTo(0.09, 12);
     expect(estimate.switchTo.usd.total / estimate.stay.usd.total).toBeCloseTo(150, 6);
     expect(estimate.paysBackWithinCalls).toBeNull();
+  });
+});
+
+describe("referenceCostUsd", () => {
+  it("prices each reported token at exactly one rate", () => {
+    const price = {
+      model: { provider: "p", id: "m" },
+      input: 2,
+      output: 10,
+      cache_read: 0.1,
+      cache_write: 2.5,
+      cache_ttl_seconds: 300,
+    };
+    // 1M uncached x 2 + 1M read x 0.1 + 1M write x 2.5 + 1M out x 10 = 14.6
+    expect(
+      referenceCostUsd(price, { uncachedInput: 1e6, cacheRead: 1e6, cacheWrite: 1e6, output: 1e6 }),
+    ).toBeCloseTo(14.6, 10);
   });
 });

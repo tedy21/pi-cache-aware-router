@@ -15,8 +15,8 @@ export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhi
 export type RouteReason = "user" | "continuation" | "retry" | "direct";
 
 /**
- * Observable features of one routing request. Deliberately holds no message content:
- * traces stay safe to commit, and no routing rule can depend on raw task text.
+ * Observable features of one routing request. Deliberately holds no message content (only hint
+ * ids): traces stay safe to commit, and no policy rule can depend on task text.
  */
 export interface RouteInput {
   readonly reason: RouteReason;
@@ -43,17 +43,11 @@ export interface RouteInput {
    * from the start of the request that wrote or read the entry (SOURCES M3).
    */
   readonly secondsSinceLastRequestStart: number | null;
-}
-
-/** What the router decided for one request, with a plain-words reason. */
-export interface Decision {
-  readonly model: ModelRef;
-  readonly thinkingLevel: ThinkingLevel;
-  /** 0..1. */
-  readonly confidence: number;
-  /** Stable rule id, shared by code, tests, traces and (later) POLICY.md. */
-  readonly rule: string;
-  readonly why: string;
+  /**
+   * Hint ids from the latest user message (src/engines/hints.ts), e.g. "hard:refactor". The only
+   * trace of task text: a fixed vocabulary, never the text itself. Read by engines, never by policy.
+   */
+  readonly taskHints: readonly string[];
 }
 
 export function formatModel(model: ModelRef): string {

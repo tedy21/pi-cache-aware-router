@@ -60,12 +60,14 @@ export const PolicyFileSchema = closed({
     "STEP-DOWN-CLEAN": closed({
       clean_turns: Count,
       min_confidence: Type.Number({ minimum: 0, maximum: 1 }),
-      pays_back_within_calls: Count,
     }),
     "SWITCH-PAYBACK": closed({ pays_back_within_calls: Count }),
     COOLDOWN: closed({ turns: Type.Integer({ minimum: 0 }) }),
     "MAX-SWITCHES": closed({ per_task: Type.Integer({ minimum: 0 }) }),
-    "CEILING-TASK": closed({ reference_cost_usd: Type.Number({ exclusiveMinimum: 0 }) }),
+    "CEILING-TASK": closed({
+      reference_cost_usd: Type.Number({ exclusiveMinimum: 0 }),
+      max_tier: Name,
+    }),
     "LATENCY-TARGET": closed({
       median_call_seconds: Type.Number({ exclusiveMinimum: 0 }),
       misses_in_a_row: Count,

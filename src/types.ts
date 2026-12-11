@@ -53,3 +53,19 @@ export function formatModel(model: ModelRef): string {
 export function sameModel(a: ModelRef, b: ModelRef): boolean {
   return a.provider === b.provider && a.id === b.id;
 }
+
+/** Pi's thinking levels, lowest first. */
+export const THINKING_LEVELS: readonly ThinkingLevel[] = [
+  "off",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
+
+/** The higher of two thinking levels (floors only ever raise effort). */
+export function maxThinkingLevel(a: ThinkingLevel, b: ThinkingLevel): ThinkingLevel {
+  return THINKING_LEVELS.indexOf(a) >= THINKING_LEVELS.indexOf(b) ? a : b;
+}

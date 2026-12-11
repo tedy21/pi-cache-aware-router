@@ -8,7 +8,7 @@
 # security review. The numbers are starting values; tuning runs (plan T25) may change them before
 # the policy is frozen for the held-out runs (plan T26).
 
-version: "1.0.0"
+version: "1.1.0"
 
 # Which prices.yaml this policy was written against. The router refuses to start if they differ.
 prices_version: "2026-12-09"
@@ -32,6 +32,17 @@ start:
 # The model that "/route off" pins for the rest of the session (configuration A).
 off_model: google/gemini-4-hydrogen
 
+# Rules without settings (their ids still appear in decision records and /route):
+#   START        first call of a task: the start tier (or the engine's advice, see COLD-CACHE).
+#   COLD-CACHE   when the cache is cold anyway (first call, idle past its lifetime, right after a
+#                compaction or an effort change), a switch costs no cache premium, so the engine's
+#                advice is followed, still within the floor and the ceiling.
+#   STAY-DEFAULT nothing above asks for a change: stay on the current model.
+#   OFF / PIN    "/route off" and "/route pin <model>" override every rule except FLOOR-SENSITIVE.
+#
+# Order: OFF/PIN, FAILOVER, FLOOR-SENSITIVE, STAY-CONTINUATION, MAX-SWITCHES, COOLDOWN,
+# STEP-UP-*, COLD-CACHE, STEP-DOWN-CLEAN, SWITCH-PAYBACK, STAY-DEFAULT. The first rule that decides wins.
+
 rules:
   # Sensitive work: once any tool in this task has read or edited a file inside a folder with one
   # of these names, the task never goes below this tier and effort. Folders come from tool calls,
@@ -42,7 +53,7 @@ rules:
     min_effort: medium
 
   # Never switch in the middle of a turn (tool follow-ups) or on a retry: it would throw away the
-  # prompt cache and the model's earlier reasoning. Only FAILOVER may break this rule.
+  # prompt cache and the model's earlier reasoning. Only FAILOVER and FLOOR-SENSITIVE break it.
   STAY-CONTINUATION:
     reasons: [continuation, retry]
 
@@ -57,14 +68,15 @@ rules:
     same_region_edits: 3
     within_turns: 6
 
-  # Step down one tier after a run of clean turns, only if the engine is confident and the switch
-  # pays for itself quickly (or the cache is cold anyway).
+  # Step down one tier after a run of clean turns, only if the engine advises it with this much
+  # confidence. On a warm cache SWITCH-PAYBACK must also pass.
   STEP-DOWN-CLEAN:
     clean_turns: 6
     min_confidence: 0.7
-    pays_back_within_calls: 3
 
-  # A switch while the cache is still warm must pay for its new cache write within this many calls.
+  # A switch the engine advises while the cache is still warm must pay for its new cache write
+  # within this many calls. Step-ups for failures (STEP-UP-*) are allowed even though they never
+  # pay back in money: they are for quality. Floors and failover are never blocked by cost.
   SWITCH-PAYBACK:
     pays_back_within_calls: 5
 
@@ -76,10 +88,12 @@ rules:
   MAX-SWITCHES:
     per_task: 4
 
-  # If the task's estimated cost at list prices passes this amount, no more step-ups; the engineer
-  # is told. Our calls are free-tier, so this is a reference (list-price) cost, not money spent.
+  # If the task's estimated cost at list prices passes this amount, no step-up above max_tier; the
+  # engineer is told. FLOOR-SENSITIVE still wins. Our calls are free-tier, so this is a reference
+  # (list-price) cost, not money spent.
   CEILING-TASK:
     reference_cost_usd: 3.00
+    max_tier: economy
 
   # A model that misses this median call time several calls in a row is skipped for step-ups for a
   # while.

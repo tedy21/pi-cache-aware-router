@@ -279,6 +279,7 @@ function checkMeaning(
 
   const startTier = tierNamed(policyFile.start.tier, "start.tier");
   tierNamed(policyFile.rules["FLOOR-SENSITIVE"].min_tier, "rules.FLOOR-SENSITIVE.min_tier");
+  tierNamed(policyFile.rules["CEILING-TASK"].max_tier, "rules.CEILING-TASK.max_tier");
 
   const offModel = model(policyFile.off_model, "off_model");
   if (offModel !== null && !tiers.some((tier) => tier.models.some((m) => sameModel(m, offModel)))) {

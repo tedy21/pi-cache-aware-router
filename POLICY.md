@@ -1,6 +1,6 @@
 # Copperline routing policy
 
-**Version:** 1.2.0 · **Prices:** 2026-12-09 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
+**Version:** 1.2.1 · **Prices:** 2026-12-09 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
 
 This page says, in plain words, what the router is allowed to do. The router reads only the two files above. A test (`test/policy-doc.test.ts`) fails if this page and the files disagree on a rule name, a setting or the version.
 
@@ -38,11 +38,11 @@ Every task starts on **economy** at effort **medium**. Routing off means every c
 *Why:* lets an engineer force a model for a task. *Code:* as OFF.
 
 ### START
-The first call of a task uses the start tier and effort (economy, medium), unless the engine's advice is followed under COLD-CACHE.
+The first call of a task uses the start tier and effort (economy, medium), unless the engine's advice is followed under COLD-CACHE. If every model of the chosen tier is resting after errors, FAILOVER moves the call up a tier (see below).
 *Why:* begin cheap; there is no cache to lose yet. *Code:* `decide.ts`, first-call branch.
 
 ### FAILOVER
-After provider errors, the model that failed rests, and the call goes to another model of the **same tier or higher**. Another key for the same model counts as another model. If none is healthy, the request fails with a clear error; it never falls back to a cheaper or unlisted model. How soon a model rests depends on the kind of error, which is read from Pi's error text:
+After provider errors, the model that failed rests, and the call goes to another model of the **same tier or higher**. Another key for the same model counts as another model. If none is healthy, the request fails with a clear error; it never falls back to a cheaper or unlisted model. This also holds on a first call: after a failed call Pi gives no previous model, so Pi's retry is treated as a first call, and it still skips a resting model. How soon a model rests depends on the kind of error, which is read from Pi's error text:
 
 | Error | Example | The model rests after | For |
 |---|---|---|---|
@@ -138,6 +138,7 @@ Edit `policy/policy.yaml`, bump `version`, and say why here. The router refuses 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.2.1 | 2026-12-12 | No setting changed. Code fix F18: a retry after a failed first call went back to the resting model; it now follows FAILOVER (same tier or higher, or a clear error). START, COLD-CACHE and STEP-DOWN-CLEAN also never pick a resting model. The order in `policy.yaml` now names every rule. Version bumped so traces before and after the fix can be told apart |
 | 1.2.0 | 2026-12-12 | FAILOVER by error class: 413, 429 and auth errors rest the model after one error, each with its own rest time; 5xx and other errors as before (2 in a row, 60 s). Trace schema v5 records `errorClass` |
 | 1.1.1 | 2026-12-11 | Comments only: CEILING-TASK no longer claims the engineer gets a message; LATENCY-TARGET says what is measured. No setting changed |
 | 1.1.0 | 2026-12-11 | One cost gate (SWITCH-PAYBACK); CEILING-TASK `max_tier`; FLOOR-SENSITIVE may break STAY-CONTINUATION |

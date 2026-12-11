@@ -8,7 +8,7 @@
 # security review. The numbers are starting values; tuning runs (plan T25) may change them before
 # the policy is frozen for the held-out runs (plan T26).
 
-version: "1.2.0"
+version: "1.2.1"
 
 # Which prices.yaml this policy was written against. The router refuses to start if they differ.
 prices_version: "2026-12-09"
@@ -40,8 +40,10 @@ off_model: google/gemini-4-hydrogen
 #   STAY-DEFAULT nothing above asks for a change: stay on the current model.
 #   OFF / PIN    "/route off" and "/route pin <model>" override every rule except FLOOR-SENSITIVE.
 #
-# Order: OFF/PIN, FAILOVER, FLOOR-SENSITIVE, STAY-CONTINUATION, MAX-SWITCHES, COOLDOWN,
-# STEP-UP-*, COLD-CACHE, STEP-DOWN-CLEAN, SWITCH-PAYBACK, STAY-DEFAULT. The first rule that decides wins.
+# Order: OFF/PIN; on a first call START, COLD-CACHE, FLOOR-SENSITIVE, then FAILOVER if every model
+# of that tier is resting; otherwise FAILOVER, FLOOR-SENSITIVE, STAY-CONTINUATION, MAX-SWITCHES,
+# COOLDOWN, STEP-UP-* (limited by CEILING-TASK and LATENCY-TARGET), COLD-CACHE, STEP-DOWN-CLEAN,
+# SWITCH-PAYBACK, STAY-DEFAULT. The first rule that decides wins.
 
 rules:
   # Sensitive work: once any tool in this task has read or edited a file inside a folder with one

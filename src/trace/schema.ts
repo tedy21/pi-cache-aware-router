@@ -1,3 +1,4 @@
+import type { CallEstimate, CallShape, SwitchEstimate } from "../cost/estimator";
 import type { SwitchLoss } from "../switch";
 import type { Decision, ModelRef, RouteInput, ThinkingLevel } from "../types";
 
@@ -82,8 +83,8 @@ export interface DecisionRecord {
   readonly chosen: (ModelRef & { readonly thinkingLevel: ThinkingLevel }) | null;
   readonly switched: boolean;
   readonly loses: readonly SwitchLoss[];
-  /** Stay-versus-switch estimate; the cost estimator fills it from T17. */
-  readonly estimate: null;
+  /** Null when the current model has no price row (not an allowed model) or no prices are loaded. */
+  readonly estimate: DecisionEstimate | null;
   /**
    * The model the assistant message says answered; checks that the route took effect.
    * Observed 2026-12-08 (docs/experiments/2026-12-08-t07-skeleton-smoke.md, F4): when Pi itself
@@ -99,6 +100,24 @@ export interface DecisionRecord {
   readonly error: string | null;
   /** From route() to the end of the assistant message, streaming included. */
   readonly requestDurationMs: number | null;
+}
+
+/**
+ * Stay-versus-switch prices for the next call, computed BEFORE it is sent (BRIEF R3).
+ * "Current" is the model that served the previous call (the start model on the first call).
+ */
+export interface DecisionEstimate {
+  readonly current: ModelRef;
+  readonly shape: CallShape;
+  /** Where each number in `shape` came from, so a bad estimate can be traced to its input. */
+  readonly shapeSource: {
+    readonly prefixTokens: "previous_call_input" | "first_call";
+    readonly newInputTokens: "context_minus_prefix" | "unknown_counted_as_zero";
+    readonly expectedOutputTokens: "previous_call_output" | "first_call";
+  };
+  readonly stay: CallEstimate;
+  /** One entry per other allowed model. */
+  readonly switches: readonly SwitchEstimate[];
 }
 
 export type TraceRecord = PluginLoadedRecord | DecisionRecord;

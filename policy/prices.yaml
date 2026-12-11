@@ -5,6 +5,10 @@
 # measurement · assume = not verified yet (must not appear in a graded claim; see KNOWN_GAPS.md).
 #
 # billing: what we actually pay. "free_tier" calls cost $0; their reference cost is still shown.
+#
+# cache_write: the price of a prefix token that is NOT in the cache (a cold prefix, written to the
+# cache by this call). With a write premium (Anthropic 1.25x) it is above `input`; with no premium
+# it equals `input`. It is never below `input`: a cold prefix is never cheaper than an uncached token.
 
 version: "2026-12-09"
 
@@ -14,7 +18,7 @@ models:
     input: 1.50
     output: 7.50
     cache_read: 0.075
-    cache_write: 0
+    cache_write: 1.50
     cache_ttl_seconds: 300
     context_window: 1048576
     checked: "2026-12-09"
@@ -23,7 +27,7 @@ models:
       input: doc
       output: doc
       cache_read: catalog
-      cache_write: catalog
+      cache_write: assume
       cache_ttl_seconds: assume
 
   # Reference price = the DEAREST host OpenRouter lists for this model, so the reference cost is
@@ -33,7 +37,7 @@ models:
     input: 0.07
     output: 0.20
     cache_read: 0.01
-    cache_write: 0
+    cache_write: 0.07
     cache_ttl_seconds: 300
     context_window: 1000000
     checked: "2026-12-09"
@@ -42,5 +46,5 @@ models:
       input: doc
       output: doc
       cache_read: catalog
-      cache_write: catalog
+      cache_write: assume
       cache_ttl_seconds: assume

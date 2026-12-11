@@ -8,7 +8,11 @@ import type {
 } from "./trace/schema";
 import { TRACE_SCHEMA_VERSION } from "./trace/schema";
 import type { TraceSink } from "./trace/writer";
-import type { Decision, ModelRef, RouteInput } from "./types";
+import type { Decision, ModelRef, RouteInput, ThinkingLevel } from "./types";
+import { sameModel } from "./types";
+import type { CallPrice, CallShape } from "./cost/estimator";
+import { coldReasonFor, estimateSwitch, priceCall } from "./cost/estimator";
+import type { DecisionEstimate } from "./trace/schema";
 
 /** Pi's stop reasons (pi-ai `StopReason`). Kept identical so index.ts fails to compile if Pi adds one. */
 export type PiStopReason =
@@ -43,6 +47,11 @@ export interface SessionDeps {
   /** Milliseconds since the epoch. Injected so tests control time. */
   readonly now: () => number;
   readonly defaultModel: ModelRef | null;
+  /** Prices of the allowed models (policy/prices.yaml). Without them no estimate is written. */
+  readonly prices?: {
+    readonly allowed: readonly ModelRef[];
+    readonly lookup: (model: ModelRef) => CallPrice | undefined;
+  };
 }
 
 interface Pending {
@@ -50,6 +59,16 @@ interface Pending {
   readonly startedAt: number;
   readonly input: RouteInput;
   readonly decision: Decision | null;
+  readonly estimate: DecisionEstimate | null;
+}
+
+/** The last call that completed: what a warm cache can serve on the next one. */
+interface LastCall {
+  readonly model: ModelRef;
+  readonly thinkingLevel: ThinkingLevel | null;
+  /** All input tokens it sent: uncached + cache read + cache write. */
+  readonly inputTokens: number;
+  readonly outputTokens: number;
 }
 
 /**
@@ -60,6 +79,8 @@ export class RouterSession {
   private seq = 0;
   private lastRequestStartedAt: number | null = null;
   private pending: Pending | null = null;
+  private lastCall: LastCall | null = null;
+  private compactedSinceLastCall = false;
 
   constructor(
     readonly sessionId: string,
@@ -77,15 +98,67 @@ export class RouterSession {
     };
     this.lastRequestStartedAt = startedAt;
     this.seq += 1;
+    const estimate = this.estimate(fullInput);
+    this.compactedSinceLastCall = false;
     try {
       const decision = decideSkeleton(fullInput, this.deps.defaultModel);
-      this.pending = { seq: this.seq, startedAt, input: fullInput, decision };
+      this.pending = { seq: this.seq, startedAt, input: fullInput, decision, estimate };
       return decision;
     } catch (error: unknown) {
-      this.pending = { seq: this.seq, startedAt, input: fullInput, decision: null };
+      this.pending = { seq: this.seq, startedAt, input: fullInput, decision: null, estimate };
       await this.flushPending("route_failed", errorText(error));
       throw error;
     }
+  }
+
+  /** Pi compacted the session: the prompt prefix changed, so the cache is cold (SOURCES M17). */
+  noteCompaction(): void {
+    this.compactedSinceLastCall = true;
+  }
+
+  /** Prices the next call on the current model and on every other allowed model (BRIEF R3). */
+  private estimate(input: RouteInput): DecisionEstimate | null {
+    const prices = this.deps.prices;
+    const last = this.lastCall;
+    const current = last?.model ?? this.deps.defaultModel;
+    if (prices === undefined || current === null) return null;
+    const currentPrice = prices.lookup(current);
+    if (currentPrice === undefined) return null;
+
+    const prefixTokens = last?.inputTokens ?? 0;
+    const context = input.contextTokens;
+    const known = context !== null && context >= prefixTokens;
+    const shape: CallShape = {
+      prefixTokens,
+      newInputTokens: context !== null && known ? context - prefixTokens : 0,
+      expectedOutputTokens: last?.outputTokens ?? 0,
+    };
+    const state = {
+      model: last?.model ?? null,
+      secondsSinceLastRequestStart: last === null ? null : input.secondsSinceLastRequestStart,
+      compactedSinceLastCall: this.compactedSinceLastCall,
+      effortChanged:
+        last !== null &&
+        last.thinkingLevel !== null &&
+        last.thinkingLevel !== input.requestedThinkingLevel,
+    };
+    const switches = prices.allowed
+      .filter((model) => !sameModel(model, current))
+      .flatMap((model) => {
+        const target = prices.lookup(model);
+        return target === undefined ? [] : [estimateSwitch(currentPrice, target, shape, state)];
+      });
+    return {
+      current,
+      shape,
+      shapeSource: {
+        prefixTokens: last === null ? "first_call" : "previous_call_input",
+        newInputTokens: known ? "context_minus_prefix" : "unknown_counted_as_zero",
+        expectedOutputTokens: last === null ? "first_call" : "previous_call_output",
+      },
+      stay: priceCall(currentPrice, shape, coldReasonFor(state, currentPrice)),
+      switches,
+    };
   }
 
   /** The decision could not be applied (e.g. model missing from Pi's catalog). */
@@ -98,6 +171,15 @@ export class RouterSession {
     const pending = this.pending;
     if (pending === null) return; // Not a request routed by us (another model is selected).
     this.pending = null;
+    if (outcomeOf(result.stopReason) === "completed") {
+      const usage = result.usage;
+      this.lastCall = {
+        model: { provider: result.provider, id: result.model },
+        thinkingLevel: pending.decision?.thinkingLevel ?? null,
+        inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
+        outputTokens: usage.output,
+      };
+    }
     await this.deps.sink.write(
       this.record(pending, {
         outcome: outcomeOf(result.stopReason),
@@ -163,7 +245,7 @@ export class RouterSession {
       chosen,
       switched: loses.includes("prompt_cache"),
       loses,
-      estimate: null,
+      estimate: pending.estimate,
       requestDurationMs: result.dispatched === null ? null : now - pending.startedAt,
       ...result,
     };

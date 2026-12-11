@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config";
-import { loadPolicy } from "./policy/load";
+import { loadPolicy, priceOf, tierOf } from "./policy/load";
 import type { AssistantResult } from "./session";
 import { RouterSession } from "./session";
 import { SKELETON_ENGINE_NAME } from "./skeleton";
@@ -45,6 +45,11 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
       sink: new JsonlFileSink(join(config.traceDir, `${sessionId}.jsonl`)),
       now: () => Date.now(),
       defaultModel,
+      prices: {
+        allowed: policy.tiers.flatMap((tier) => tier.models),
+        lookup: (model) =>
+          tierOf(policy, model) === undefined ? undefined : priceOf(policy, model),
+      },
     });
     return session;
   }
@@ -125,6 +130,11 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     await session.complete(result).catch((error: unknown) => {
       reportTraceFailure(ctx, error);
     });
+  });
+
+  // A compaction rewrites the prompt prefix: the next call's cache is cold (BRIEF R5, SOURCES M17).
+  pi.on("session_compact", async (_event, ctx) => {
+    (await sessionFor(ctx)).noteCompaction();
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {

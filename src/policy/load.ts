@@ -230,6 +230,13 @@ function checkMeaning(
           `(${String(row.input)}); a cache read is never dearer than an uncached token`,
       );
     }
+    if (row.cache_write < row.input) {
+      problems.push(
+        `prices.yaml models.${text}: cache_write (${String(row.cache_write)}) is below input ` +
+          `(${String(row.input)}); a cold prefix is billed at least at the input price ` +
+          "(write the input price when the provider has no write premium)",
+      );
+    }
     prices.set(formatModel(ref), { ...row, model: ref });
   }
 

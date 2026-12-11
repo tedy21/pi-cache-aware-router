@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { outcomeOf, RouterSession } from "../src/session";
 import { MissingDefaultModelError } from "../src/skeleton";
 import type { DecisionRecord } from "../src/trace/schema";
+import type { CallPrice } from "../src/cost/estimator";
 import type { ModelRef } from "../src/types";
+import { formatModel } from "../src/types";
 import { assistantResult, FakeClock, MemorySink, OPUS, SONNET, routeInput } from "./fixtures";
 
 function setup(defaultModel: ModelRef | null = OPUS) {
@@ -130,5 +132,120 @@ describe("outcomeOf", () => {
     ["deferred", "incomplete"],
   ] as const)("maps %s to %s", (stop, outcome) => {
     expect(outcomeOf(stop)).toBe(outcome);
+  });
+});
+
+describe("RouterSession: stay-versus-switch estimate in every decision record (R3)", () => {
+  const PRICES: Record<string, CallPrice> = {
+    [formatModel(OPUS)]: {
+      model: OPUS,
+      input: 4,
+      output: 20,
+      cache_read: 0.2,
+      cache_write: 5,
+      cache_ttl_seconds: 300,
+    },
+    [formatModel(SONNET)]: {
+      model: SONNET,
+      input: 2,
+      output: 10,
+      cache_read: 0.1,
+      cache_write: 2.5,
+      cache_ttl_seconds: 300,
+    },
+  };
+
+  function priced() {
+    const sink = new MemorySink();
+    const clock = new FakeClock();
+    const session = new RouterSession("sess-1", {
+      sink,
+      now: clock.now,
+      defaultModel: OPUS,
+      prices: { allowed: [OPUS, SONNET], lookup: (model) => PRICES[formatModel(model)] },
+    });
+    const estimates = () =>
+      sink.records.filter((r): r is DecisionRecord => r.type === "decision").map((r) => r.estimate);
+    /** One routed call that completes with assistantResult(): 60,300 input tokens, 500 output. */
+    async function call(input = routeInput(), seconds = 10) {
+      await session.decide(input);
+      clock.advance(seconds);
+      await session.complete(assistantResult());
+    }
+    return { session, clock, estimates, call };
+  }
+
+  it("is null without prices (nothing to estimate from)", async () => {
+    const { session, decisions } = setup();
+    await session.decide(routeInput());
+    await session.close();
+    expect(decisions()[0]?.estimate).toBeNull();
+  });
+
+  it("first call: cold, prefix 0, the whole context is new input", async () => {
+    const { estimates, call } = priced();
+    await call();
+    const e = estimates()[0];
+    expect(e?.current).toEqual(OPUS);
+    expect(e?.shape).toEqual({ prefixTokens: 0, newInputTokens: 1200, expectedOutputTokens: 0 });
+    expect(e?.shapeSource.prefixTokens).toBe("first_call");
+    expect(e?.stay.coldReason).toBe("first_call");
+    expect(e?.switches.map((s) => s.switchTo.model)).toEqual([SONNET]);
+  });
+
+  it("next call within the cache lifetime: warm stay on the previous call's input", async () => {
+    const { estimates, call } = priced();
+    await call();
+    await call(routeInput({ contextTokens: 61_500 }));
+    const e = estimates()[1];
+    expect(e?.shape).toEqual({
+      prefixTokens: 60_300,
+      newInputTokens: 1_200,
+      expectedOutputTokens: 500,
+    });
+    expect(e?.stay.cache).toBe("warm");
+    expect(e?.switches[0]?.switchTo.coldReason).toBe("model_changed");
+    expect(e?.switches[0]?.extraNowUsd).toBeGreaterThan(0);
+  });
+
+  it("counts unknown context growth as zero, and says so", async () => {
+    const { estimates, call } = priced();
+    await call();
+    await call(routeInput({ contextTokens: null }));
+    expect(estimates()[1]?.shape.newInputTokens).toBe(0);
+    expect(estimates()[1]?.shapeSource.newInputTokens).toBe("unknown_counted_as_zero");
+  });
+
+  it("idle past the lifetime (from the previous request's start): cold stay", async () => {
+    const { clock, estimates, call } = priced();
+    await call(routeInput(), 10);
+    clock.advance(290); // 300 s after the first request started
+    await call(routeInput({ contextTokens: 61_500 }));
+    expect(estimates()[1]?.stay.coldReason).toBe("idle_past_ttl");
+  });
+
+  it("a compaction makes only the next call cold", async () => {
+    const { session, estimates, call } = priced();
+    await call();
+    session.noteCompaction();
+    await call(routeInput({ contextTokens: 61_500 }));
+    await call(routeInput({ contextTokens: 62_000 }));
+    expect(estimates()[1]?.stay.coldReason).toBe("compacted");
+    expect(estimates()[2]?.stay.cache).toBe("warm");
+  });
+
+  it("an effort change is priced as a possible cache break", async () => {
+    const { estimates, call } = priced();
+    await call();
+    await call(routeInput({ contextTokens: 61_500, requestedThinkingLevel: "high" }));
+    expect(estimates()[1]?.stay.coldReason).toBe("effort_changed");
+  });
+
+  it("a failed call does not count as a warm prefix", async () => {
+    const { session, estimates, call } = priced();
+    await session.decide(routeInput());
+    await session.complete(assistantResult({ stopReason: "error" }));
+    await call(routeInput({ contextTokens: 61_500 }));
+    expect(estimates()[1]?.shapeSource.prefixTokens).toBe("first_call");
   });
 });

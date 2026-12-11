@@ -265,6 +265,13 @@ describe("meaning errors are rejected with a clear message", () => {
     expect(problems[0]).toMatch(/cache_read \(2\) is dearer than input \(1\.5\)/);
   });
 
+  it("rejects a cache write below the input price (a cold prefix would look free)", () => {
+    const problems = problemsAfter((_policy, prices) => {
+      price(prices, "google/gemini-4-hydrogen")["cache_write"] = 0;
+    });
+    expect(problems[0]).toMatch(/cache_write \(0\) is below input \(1\.5\)/);
+  });
+
   it("reports several problems at once", () => {
     const problems = problemsAfter((policy) => {
       policy["start"] = { tier: "premium", effort: "medium" };

@@ -27,14 +27,16 @@ scripts/pi-docker.sh              # interactive Pi; working folder is ./.sandbox
 
 Keys are read from `./.env` (copy `.env.example`); if the file is missing, Pi starts with no credentials.
 
-## Try the router (skeleton, T07)
+## Try the router (skeleton, T07 + policy loader, T16)
 
-The router is the virtual model `copperline/auto`. For now it never switches: it starts on `ROUTER_DEFAULT_MODEL` and then stays on the model that answered last, writing one JSONL record per decision.
+The router is the virtual model `copperline/auto`. Its settings are in two files a non-engineer can read: [`policy/policy.yaml`](policy/policy.yaml) (allowed models by tier, floors, step-up/step-down and no-switch rules) and [`policy/prices.yaml`](policy/prices.yaml) (reference prices with source and evidence label). The router refuses to load if either file is invalid and lists every problem.
+
+For now it never switches: it starts on the first model of the policy's `start.tier` and then stays on the model that answered last, writing one JSONL record per decision.
 
 ```bash
-ROUTER_DEFAULT_MODEL=anthropic/claude-opus-5-5 \
-  scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"
+scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"
 # traces: .sandbox/.router/traces/<session-id>.jsonl   (override with ROUTER_TRACE_DIR)
+# another policy folder: ROUTER_POLICY_DIR=/path/inside/container
 ```
 
 ## Safety

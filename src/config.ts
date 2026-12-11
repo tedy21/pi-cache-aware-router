@@ -1,13 +1,13 @@
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import type { ModelRef } from "./types";
 
 /**
- * Skeleton configuration from environment variables. T16 replaces this with the validated
- * policy file; the environment then only points at that file.
+ * Where the router finds its files. Every routing setting lives in the policy files
+ * (src/policy/load.ts); the environment only says where they are.
  */
 export interface RouterConfig {
-  /** Model for the first request of a session. Null means "not configured": routing then fails loudly. */
-  readonly defaultModel: ModelRef | null;
+  /** Folder holding policy.yaml and prices.yaml. */
+  readonly policyDir: string;
   readonly traceDir: string;
 }
 
@@ -33,15 +33,23 @@ export function parseModelRef(text: string): ModelRef {
   return { provider, id };
 }
 
+/**
+ * @param defaultPolicyDir the policy/ folder shipped next to the extension's source.
+ */
 export function loadConfig(
   env: Readonly<Record<string, string | undefined>>,
   cwd: string,
+  defaultPolicyDir: string,
 ): RouterConfig {
-  const rawDefault = env["ROUTER_DEFAULT_MODEL"];
+  const rawPolicyDir = env["ROUTER_POLICY_DIR"];
   const rawTraceDir = env["ROUTER_TRACE_DIR"];
   return {
-    defaultModel:
-      rawDefault === undefined || rawDefault.trim() === "" ? null : parseModelRef(rawDefault),
+    policyDir:
+      rawPolicyDir === undefined || rawPolicyDir.trim() === ""
+        ? defaultPolicyDir
+        : isAbsolute(rawPolicyDir)
+          ? rawPolicyDir
+          : resolve(cwd, rawPolicyDir),
     traceDir:
       rawTraceDir === undefined || rawTraceDir.trim() === ""
         ? join(cwd, ".router", "traces")

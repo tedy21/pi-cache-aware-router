@@ -2,7 +2,7 @@ import type { SwitchLoss } from "../switch";
 import type { Decision, ModelRef, RouteInput, ThinkingLevel } from "../types";
 
 /** Bump when a field changes meaning, so old traces can still be read correctly. */
-export const TRACE_SCHEMA_VERSION = 1;
+export const TRACE_SCHEMA_VERSION = 2;
 
 /** Token counts as the provider reported them through Pi (pi-ai `Usage`). */
 export interface ReportedUsage {
@@ -50,6 +50,15 @@ export interface PluginLoadedRecord {
   readonly piVersion: string;
   readonly engine: string;
   readonly defaultModel: ModelRef | null;
+  /**
+   * Which policy this session runs under (schema v2). `sha256` covers policy.yaml and prices.yaml
+   * byte for byte, so a trace can be matched to the exact files that produced its decisions.
+   */
+  readonly policy: {
+    readonly version: string;
+    readonly pricesVersion: string;
+    readonly sha256: string;
+  };
 }
 
 export interface DecisionRecord {

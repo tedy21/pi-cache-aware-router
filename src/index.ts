@@ -9,9 +9,11 @@
  * `before_provider_request` handlers): Pi's context management stays untouched (BRIEF R5).
  */
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { VERSION as PI_VERSION } from "@earendil-works/pi-coding-agent";
 import { loadConfig } from "./config";
+import { loadPolicy } from "./policy/load";
 import type { AssistantResult } from "./session";
 import { RouterSession } from "./session";
 import { SKELETON_ENGINE_NAME } from "./skeleton";
@@ -23,8 +25,15 @@ import { ROUTER_VERSION } from "./version";
 export const VIRTUAL_PROVIDER = "copperline";
 export const VIRTUAL_ID = "auto";
 
+/** policy/ sits next to src/ in the repo and in the container (/opt/router/policy). */
+const SHIPPED_POLICY_DIR = fileURLToPath(new URL("../policy", import.meta.url));
+
 export default function copperlineRouter(pi: ExtensionAPI): void {
-  const config = loadConfig(process.env, process.cwd());
+  const config = loadConfig(process.env, process.cwd(), SHIPPED_POLICY_DIR);
+  // Throws PolicyError listing every problem: Pi then reports the extension as failed to load.
+  // Routing on a half-read policy would be worse than no router.
+  const policy = loadPolicy(config.policyDir);
+  const defaultModel = policy.start.tier.models[0] ?? null;
   let session: RouterSession | null = null;
 
   /** One RouterSession per Pi session; a new session id flushes the old one first. */
@@ -35,7 +44,7 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     session = new RouterSession(sessionId, {
       sink: new JsonlFileSink(join(config.traceDir, `${sessionId}.jsonl`)),
       now: () => Date.now(),
-      defaultModel: config.defaultModel,
+      defaultModel,
     });
     return session;
   }
@@ -54,7 +63,12 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
         routerVersion: ROUTER_VERSION,
         piVersion: PI_VERSION,
         engine: SKELETON_ENGINE_NAME,
-        defaultModel: config.defaultModel,
+        defaultModel,
+        policy: {
+          version: policy.version,
+          pricesVersion: policy.pricesVersion,
+          sha256: policy.sha256,
+        },
       })
       .catch((error: unknown) => {
         reportTraceFailure(ctx, error);

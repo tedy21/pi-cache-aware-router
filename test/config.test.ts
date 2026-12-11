@@ -20,23 +20,21 @@ describe("parseModelRef", () => {
 });
 
 describe("loadConfig", () => {
-  it("defaults: no default model, traces under <cwd>/.router/traces", () => {
-    expect(loadConfig({}, "/work")).toEqual({
-      defaultModel: null,
+  it("defaults: the shipped policy folder, traces under <cwd>/.router/traces", () => {
+    expect(loadConfig({}, "/work", "/opt/router/policy")).toEqual({
+      policyDir: "/opt/router/policy",
       traceDir: join("/work", ".router", "traces"),
     });
   });
 
-  it("reads both environment variables", () => {
+  it("reads both environment variables; a relative policy folder is relative to cwd", () => {
     const config = loadConfig(
-      { ROUTER_DEFAULT_MODEL: "openai/gpt-6-luna", ROUTER_TRACE_DIR: "/traces" },
+      { ROUTER_POLICY_DIR: "tuned", ROUTER_TRACE_DIR: "/traces" },
       "/work",
+      "/opt/router/policy",
     );
-    expect(config.defaultModel).toEqual({ provider: "openai", id: "gpt-6-luna" });
+    expect(config.policyDir).toBe(join("/work", "tuned"));
     expect(config.traceDir).toBe("/traces");
-  });
-
-  it("fails at load time on a malformed default model", () => {
-    expect(() => loadConfig({ ROUTER_DEFAULT_MODEL: "gpt-6-luna" }, "/work")).toThrow(ConfigError);
+    expect(loadConfig({ ROUTER_POLICY_DIR: "/p" }, "/work", "/x").policyDir).toBe("/p");
   });
 });

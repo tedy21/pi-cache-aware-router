@@ -13,7 +13,7 @@ export class MissingDefaultModelError extends Error {
   constructor() {
     super(
       "copperline/auto has no earlier response to stay on and no default model. " +
-        "Set ROUTER_DEFAULT_MODEL=<provider>/<model-id>.",
+        "Check start.tier in policy/policy.yaml.",
     );
     this.name = "MissingDefaultModelError";
   }
@@ -40,6 +40,6 @@ export function decideSkeleton(input: RouteInput, defaultModel: ModelRef | null)
     thinkingLevel: input.requestedThinkingLevel,
     confidence: 1,
     rule: "START-DEFAULT",
-    why: `No earlier response in this session, so started on the configured default ${formatModel(defaultModel)}.`,
+    why: `No earlier response in this session, so started on the policy's start model ${formatModel(defaultModel)}.`,
   };
 }

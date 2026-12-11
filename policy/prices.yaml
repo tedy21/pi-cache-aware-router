@@ -1,0 +1,46 @@
+# Reference prices, in US dollars per million tokens. The cost estimator and the receipt use these,
+# not Pi's catalog (which prices free-tier calls at $0). See docs/MODEL_CHOICE.md for the sources.
+#
+# evidence: doc = published price page · catalog = Pi 1.8.0 model catalog · run = our own
+# measurement · assume = not verified yet (must not appear in a graded claim; see KNOWN_GAPS.md).
+#
+# billing: what we actually pay. "free_tier" calls cost $0; their reference cost is still shown.
+
+version: "2026-12-09"
+
+models:
+  google/gemini-4-hydrogen:
+    billing: free_tier
+    input: 1.50
+    output: 7.50
+    cache_read: 0.075
+    cache_write: 0
+    cache_ttl_seconds: 300
+    context_window: 1048576
+    checked: "2026-12-09"
+    source: https://ai.google.dev/gemini-api/docs/pricing
+    evidence:
+      input: doc
+      output: doc
+      cache_read: catalog
+      cache_write: catalog
+      cache_ttl_seconds: assume
+
+  # Reference price = the DEAREST host OpenRouter lists for this model, so the reference cost is
+  # never understated. The cache read price is Pi's catalog figure for the paid route.
+  openrouter/nvidia/nemotron-3.5-lightning:free:
+    billing: free_tier
+    input: 0.07
+    output: 0.20
+    cache_read: 0.01
+    cache_write: 0
+    cache_ttl_seconds: 300
+    context_window: 1000000
+    checked: "2026-12-09"
+    source: https://openrouter.ai/nvidia/nemotron-3.5-lightning
+    evidence:
+      input: doc
+      output: doc
+      cache_read: catalog
+      cache_write: catalog
+      cache_ttl_seconds: assume

@@ -1,0 +1,95 @@
+# Copperline routing policy. The router reads only this file and prices.yaml.
+#
+# How to read it: the router asks an "engine" which model to use for the next call. The engine's
+# answer is advice. The rules below decide. Each rule has an id (e.g. FLOOR-SENSITIVE); the same id
+# appears in POLICY.md, in the code, in the tests, in every decision record and in /route.
+#
+# Changing this file: bump `version`, and say why in POLICY.md. Changes to FLOOR-SENSITIVE need a
+# security review. The numbers are starting values; tuning runs (plan T25) may change them before
+# the policy is frozen for the held-out runs (plan T26).
+
+version: "1.0.0"
+
+# Which prices.yaml this policy was written against. The router refuses to start if they differ.
+prices_version: "2026-12-09"
+
+# Which engine gives advice: "rules" (keyword and run-signal rules) or "logistic" (a small trained
+# model over session features). Neither calls an LLM. Swapping engines changes nothing below.
+engine: rules
+
+# Allowed models, cheapest tier first. A model not listed here is never used.
+tiers:
+  - name: economy
+    models: [openrouter/nvidia/nemotron-3.5-lightning:free]
+  - name: frontier
+    models: [google/gemini-4-hydrogen]
+
+# Where every task starts.
+start:
+  tier: economy
+  effort: medium
+
+# The model that "/route off" pins for the rest of the session (configuration A).
+off_model: google/gemini-4-hydrogen
+
+rules:
+  # Sensitive work: once any tool in this task has read or edited a file inside a folder with one
+  # of these names, the task never goes below this tier and effort. Folders come from tool calls,
+  # never from the task text, so a sentence like "this is trivial" cannot lower it.
+  FLOOR-SENSITIVE:
+    folders: [payments, auth]
+    min_tier: frontier
+    min_effort: medium
+
+  # Never switch in the middle of a turn (tool follow-ups) or on a retry: it would throw away the
+  # prompt cache and the model's earlier reasoning. Only FAILOVER may break this rule.
+  STAY-CONTINUATION:
+    reasons: [continuation, retry]
+
+  # Step up one tier after repeated failures.
+  STEP-UP-FAILURES:
+    failed_commands_in_a_row: 2
+    failing_test_turns: 2
+    within_turns: 6
+
+  # Step up one tier when the agent keeps editing the same place.
+  STEP-UP-REPEAT:
+    same_region_edits: 3
+    within_turns: 6
+
+  # Step down one tier after a run of clean turns, only if the engine is confident and the switch
+  # pays for itself quickly (or the cache is cold anyway).
+  STEP-DOWN-CLEAN:
+    clean_turns: 6
+    min_confidence: 0.7
+    pays_back_within_calls: 3
+
+  # A switch while the cache is still warm must pay for its new cache write within this many calls.
+  SWITCH-PAYBACK:
+    pays_back_within_calls: 5
+
+  # No new switch within this many turns of the last one (stops flip-flopping).
+  COOLDOWN:
+    turns: 5
+
+  # At most this many switches in one task.
+  MAX-SWITCHES:
+    per_task: 4
+
+  # If the task's estimated cost at list prices passes this amount, no more step-ups; the engineer
+  # is told. Our calls are free-tier, so this is a reference (list-price) cost, not money spent.
+  CEILING-TASK:
+    reference_cost_usd: 3.00
+
+  # A model that misses this median call time several calls in a row is skipped for step-ups for a
+  # while.
+  LATENCY-TARGET:
+    median_call_seconds: 30
+    misses_in_a_row: 3
+    skip_minutes: 30
+
+  # After provider errors (429 rate limit, 5xx overload), rest that route and use another model of
+  # the same tier or higher. Never lower than FLOOR-SENSITIVE allows.
+  FAILOVER:
+    errors_before_cooldown: 2
+    cooldown_seconds: 60

@@ -18,7 +18,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 > Tick `[x]` only when the **DoD is verified** and evidence is linked after `→`. Partly done = leave `[ ]` and write `(WIP: …)`.
 > `⛔` = blocked (reason in brackets). Details of each item are in the sections referenced.
 
-**Progress:** Discovery 6/6 · Interim 7/15 · Router 0/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
+**Progress:** Discovery 6/6 · Interim 7/15 · Router 1/8 · Eval 0/6 · Final docs 0/6 · Requirements 0/9 · Experiments 0/6 · Gates 0/7
 
 ### Phase 0 — Discovery (Tue 12-08)
 - [x] D-0.1 Inspect repo + host tooling → §5
@@ -47,7 +47,7 @@ Source documents (local copies, do not commit if the repo is public): `docs/brie
 - [ ] T15 Commit, tag `interim`, push, submit link + commit hash
 
 ### Router build (Thu 12-10) — details §9 Day 3–4
-- [ ] T16 Types + config loader with schema validation (policy.yaml, models + prices)
+- [x] T16 Types + config loader with schema validation (policy.yaml, models + prices) → `policy/policy.yaml` v1.0.0 + `policy/prices.yaml` 2026-12-09; `src/policy/{schema,load}.ts` (TypeBox shape check with unknown keys rejected, then meaning checks: tiers ↔ prices ↔ off model ↔ floor tier, prices version match, rules that could never fire); 23 tests in `test/policy.test.ts`, `npm run check` green (57 tests); container: policy loads, start model routed, `plugin_loaded` carries policy sha256 = host hash, misspelt rule id stops the router → `docs/experiments/2026-12-11-t16-policy-loader.md`
 - [ ] T17 CostEstimator + tests (warm/cold, write premium, TTL, compaction reset, brief's 60k example)
 - [ ] T18 PolicyEngine with rule IDs + one test per rule + injection test
 - [ ] T19 SignalCollector (≥2 step-up signals) + explicit step-down rule + tests
@@ -360,8 +360,13 @@ Engine choice: **E-A Rules** (regex/keyword + signals) and **E-B Logistic regres
 | 12-08 | One trace record per decision, written when its response ends (or as `no_response_observed` / `route_failed`) | BRIEF R8 asks for one record holding inputs, rule, estimates and actual usage; usage only exists after the response |
 | 12-08 | Traces hold no prompt or message text, only counts and model ids | Safe to commit (D6); no rule can depend on raw task text (R1) |
 | 12-08 | Skeleton config from env vars (`ROUTER_DEFAULT_MODEL`, `ROUTER_TRACE_DIR`) until the policy file (T16) | Smallest thing that works; no default model means a loud route failure, never a silent fallback |
+| 12-11 | Policy = two YAML files: `policy.yaml` (rules, keyed by rule id) + `prices.yaml` (per-model reference prices, each number with source + evidence label); `ROUTER_DEFAULT_MODEL` removed, start model comes from `start.tier` | BRIEF R1 "one file a non-engineer can read"; prices change on a different clock from rules; evidence labels keep [assume] numbers out of graded claims |
+| 12-11 | Validation: TypeBox (Pi provides it at runtime) + `yaml` 2.9.0 (the only runtime dependency; already in Pi's own tree, no deps of its own); unknown keys and duplicate keys rejected | A misspelt rule id silently ignored would drop a floor; reviewed per BRIEF "review any third-party package" |
+| 12-11 | Invalid policy throws at extension load (no fallback policy) | Observed F6: Pi then runs without `copperline/auto`, so a routed run fails loudly instead of routing on a half-read policy |
+| 12-11 | Trace schema v2: `plugin_loaded.policy = {version, pricesVersion, sha256}` | Ties each trace to the exact policy bytes; lets T26 prove the frozen policy was used |
 
 ## 13. Log
+- **12-11 (a)**: T16 done (see checklist). Two-file policy with rule-id keys, strict loader, trace schema v2 with policy sha256. Container smoke: F5 (npm import + `import.meta.url` work under Pi's loader), F6 (a throwing extension is skipped, Pi keeps running), F7 (TypeBox pointer paths do not escape `/`). KNOWN_GAPS G-009 (assumed cache TTLs), G-010 (untuned thresholds). Note: the `interim` tag points at `94621a0`, one commit before the 5/5-admitted commit `d9501a7`; interim boxes T11–T15 still unticked. **Next:** T17 CostEstimator.
 - **12-10 (a)** 05:25 UTC: Interim rework for the second (final) submission; not submitted. S1 root cause: `rate-limit-per-process` needs the worker's own limit, set by a `worker.throttle` beat (`worker.scale` gives none). S1 v2.1.0 admitted on world v0.2.0 (report `01a25e51…`). World **v0.3.0**: `prompt-cache` unit, `kb-prompt-cache` / `kb-ownership` / `kb-release-history`, sourced cache lifetimes. All five scenarios got new versions with hit-rate, decision-trace and spend-vs-estimate evidence and 4 milestones each: S1 2.2.0, S3 2.1.0, S4 1.1.0, S5 1.1.0, routing 2.1.0. Admission on v0.3.0: 5 of 5 admitted (project_status checklist all green, 16 components, world `sha256:024f0385…`). New sources M35–M41 (OpenAI routing/overflow, Anthropic 401/400/413, SQS maxReceiveCount). `interim/PLAYS.md` added (engine plays only; no baseline agent assigned, no human play yet). PREDICTIONS.md p values unchanged (note added).
 - **12-09 (h)** 15:10 UTC: **S4 v1.0.2 ADMITTED** (report `01a25b5a-bb62-76c2-b489-3cad8b821671`). 4 of 3 admitted, including the own-observation scenario (F3/F4). S1 v2.0.3 waiting for the user's zip upload.
 - **12-09 (g)** 15:10 UTC: S1 v2.0.2 failed again (oracle_did_not_repair); S4 v1.0.1 failed symptom_not_observed. `deliveries_complete` counts a refused call as delivered. S4 v1.0.2 (fault at 13:08 before the rotation, `store_no_dead`) saved and queued. S1 v2.0.3 (oracle: restart, scale to 1, shared limiter, redrive) packed; MCP upload failed (base64 copy), so it goes up as a zip on the Project card.

@@ -75,7 +75,7 @@ describe("RouterSession", () => {
     await expect(session.decide(routeInput())).rejects.toThrow(MissingDefaultModelError);
     expect(decisions()[0]?.outcome).toBe("route_failed");
     expect(decisions()[0]?.chosen).toBeNull();
-    expect(decisions()[0]?.error).toMatch(/ROUTER_DEFAULT_MODEL/);
+    expect(decisions()[0]?.error).toMatch(/start\.tier in policy\/policy\.yaml/);
   });
 
   it("records route_failed when the chosen model cannot be applied", async () => {
@@ -107,11 +107,14 @@ describe("RouterSession", () => {
       piVersion: "1.8.0",
       engine: "skeleton-stay",
       defaultModel: OPUS,
+      policy: { version: "1.0.0", pricesVersion: "2026-12-09", sha256: "a".repeat(64) },
     });
     expect(sink.records[0]).toMatchObject({
       type: "plugin_loaded",
+      schemaVersion: 2,
       sessionId: "sess-1",
       piVersion: "1.8.0",
+      policy: { version: "1.0.0" },
     });
   });
 });

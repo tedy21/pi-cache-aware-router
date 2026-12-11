@@ -8,7 +8,8 @@
 #   - src/ is mounted read-only at /opt/router; Pi cannot change the router.
 #   - Keys come only from ./.env via --env-file (if present); nothing is read from the host shell.
 #   - Runs as the image's non-root user, all Linux capabilities dropped.
-#   - Only ROUTER_DEFAULT_MODEL and ROUTER_TRACE_DIR pass through from the host environment.
+#   - src/, policy/ and the one runtime dependency (yaml) are mounted read-only under /opt/router.
+#   - Only ROUTER_POLICY_DIR and ROUTER_TRACE_DIR pass through from the host environment.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,7 +28,7 @@ if [[ -t 0 && -t 1 ]]; then
 fi
 
 # Router settings (not secrets) pass through from the host when set; unset ones are not passed.
-router_env=(-e ROUTER_DEFAULT_MODEL -e ROUTER_TRACE_DIR)
+router_env=(-e ROUTER_POLICY_DIR -e ROUTER_TRACE_DIR)
 
 exec docker run --rm "${tty_args[@]}" \
   --cap-drop ALL \
@@ -36,5 +37,7 @@ exec docker run --rm "${tty_args[@]}" \
   "${router_env[@]}" \
   -v "$sandbox:/workspace" \
   -v "$repo_root/src:/opt/router/src:ro" \
+  -v "$repo_root/policy:/opt/router/policy:ro" \
+  -v "$repo_root/node_modules/yaml:/opt/router/node_modules/yaml:ro" \
   -v pi-router-dev-home:/home/node/.pi/agent \
   "$image" "$@"

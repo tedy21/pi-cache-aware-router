@@ -8,8 +8,10 @@ import { describe, expect, it } from "vitest";
 import type { ScoredRecord } from "../src/failures/score";
 import {
   brierScore,
+  evidenceStatus,
   groupFailures,
   parsePredictions,
+  reachedProvider,
   scorePredictions,
 } from "../src/failures/score";
 
@@ -33,6 +35,8 @@ function rec(overrides: Partial<ScoredRecord>): ScoredRecord {
     chosenTierRank: 1,
     pathsTouched: [],
     cacheRead: 0,
+    tokens: null,
+    induced: false,
     ...overrides,
   };
 }
@@ -128,5 +132,52 @@ describe("failure groups", () => {
       ["rate_limited", 1],
       ["route_failed", 1],
     ]);
+  });
+});
+
+describe("induced faults and provider evidence", () => {
+  it("an induced record that meets a Test does NOT decide the prediction without a ruling", () => {
+    const fake429 = rec({ outcome: "error", error: "429 Too Many Requests", induced: true });
+    const other = rec({ sessionId: "s2", ts: "2026-12-12T09:59:50.000Z" });
+    const s1 = score([fake429, other])["S1"];
+    expect(s1).toMatchObject({ needsRuling: true, outcome: 0 });
+    const ruled = score([fake429, other], [
+      { prediction: "S1", partB: false, evidence: "429 injected on purpose" },
+    ] as never)["S1"];
+    expect(ruled).toMatchObject({ needsRuling: false, outcome: 0 });
+  });
+
+  it("a natural record still decides it, even if an induced one matches too", () => {
+    const natural429 = rec({ outcome: "error", error: "429", sessionId: "n" });
+    const induced429 = rec({ outcome: "error", error: "429", sessionId: "i", induced: true });
+    const otherSession = rec({ sessionId: "x", ts: "2026-12-12T09:59:50.000Z" });
+    expect(score([natural429, induced429, otherSession])["S1"]).toMatchObject({
+      outcome: 1,
+      needsRuling: false,
+    });
+  });
+
+  it("no credentials and network failures are ours, not provider observations", () => {
+    expect(
+      reachedProvider(rec({ outcome: "error", error: "routed to x, which has no credentials." })),
+    ).toBe(false);
+    expect(
+      reachedProvider(
+        rec({ outcome: "error", error: "Connection error.: getaddrinfo EAI_AGAIN openrouter.ai" }),
+      ),
+    ).toBe(false);
+    expect(reachedProvider(rec({ outcome: "error", error: "429 Too Many Requests" }))).toBe(true);
+    expect(reachedProvider(rec({ outcome: "completed" }))).toBe(true);
+    expect(reachedProvider(rec({ outcome: "aborted", tokens: 120 }))).toBe(true);
+  });
+
+  it("evidence status counts in-scope, provider-reached and induced records", () => {
+    const status = evidenceStatus([
+      rec({ outcome: "error", error: "which has no credentials" }),
+      rec({ outcome: "completed" }),
+      rec({ outcome: "error", error: "getaddrinfo EAI_AGAIN", induced: true }),
+      rec({ outcome: "completed", ts: "2026-12-08T00:00:00.000Z" }),
+    ]);
+    expect(status).toEqual({ inScope: 3, reachedProvider: 1, induced: 1 });
   });
 });

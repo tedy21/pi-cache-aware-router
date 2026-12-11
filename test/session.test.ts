@@ -64,7 +64,7 @@ describe("RouterSession: records", () => {
     const r = decisions()[0];
     expect(r).toMatchObject({
       seq: 1,
-      schemaVersion: 5,
+      schemaVersion: 6,
       chosen: { ...SONNET, thinkingLevel: "medium" },
       outcome: "completed",
       dispatched: { provider: SONNET.provider, model: SONNET.id, thinkingLevel: "medium" },
@@ -126,7 +126,7 @@ describe("RouterSession: records", () => {
     await session.pluginLoaded({ routerVersion: "0.0.1", piVersion: "1.8.0" });
     expect(sink.records[0]).toMatchObject({
       type: "plugin_loaded",
-      schemaVersion: 5,
+      schemaVersion: 6,
       sessionId: "sess-1",
       piVersion: "1.8.0",
       engine: "rules",
@@ -272,6 +272,36 @@ describe("RouterSession: engine advises, policy decides", () => {
       errorMessage: "413 Request Entity Too Large",
     });
     expect(await call({ reason: "retry" })).toMatchObject({ model: OPUS, rule: "FAILOVER" });
+  });
+
+  it("F18 regression: the FIRST call fails and retries come with previous = null; once economy rests, the retry moves up", async () => {
+    // Container run 2026-12-12 (network off): Pi retried 3 times; every retry had no `previous`
+    // (failed calls are skipped, F10), so the start branch kept picking the resting model.
+    const { session, clock, last } = setup();
+    const fail = async (reason: "user" | "retry") => {
+      const d = await session.decide(routeInput({ reason, previous: null }));
+      clock.advance(2);
+      await session.complete(
+        assistantResult({
+          provider: d.model.provider,
+          model: d.model.id,
+          stopReason: "error",
+          errorMessage: "Connection error.",
+        }),
+      );
+      return d;
+    };
+    expect((await fail("user")).model).toEqual(SONNET);
+    expect((await fail("retry")).model).toEqual(SONNET); // "other": 2 errors before resting
+    expect(last()?.policy.state.coolingDown).toEqual([]);
+    const third = await fail("retry");
+    expect(third).toMatchObject({ model: OPUS, rule: "FAILOVER" });
+    expect(third.why).toMatch(/resting after errors; moved up/);
+    expect((await fail("retry")).model).toEqual(OPUS); // OPUS's 2nd error: now it rests too
+    // Both tiers resting: fail loudly, never pick a resting model.
+    await expect(session.decide(routeInput({ reason: "retry", previous: null }))).rejects.toThrow(
+      NoAllowedModelError,
+    );
   });
 
   it("an economy route cooling down fails over UP to frontier", async () => {

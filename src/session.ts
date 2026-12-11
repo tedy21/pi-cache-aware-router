@@ -14,6 +14,11 @@ import type { Advice, Engine, EngineInput } from "./engines/engine";
 import type { PolicyDecision, PolicyInput, RouteMode } from "./policy/decide";
 import { decide } from "./policy/decide";
 import { classifyError } from "./policy/errors";
+import type { ErrorClass } from "./policy/errors";
+import { taskHints } from "./engines/hints";
+import type { ChildResult } from "./subtask/run";
+import type { SubtaskSpec } from "./subtask/spec";
+import { ALL_TOOLS, READ_ONLY_TOOLS, renderSpec, specTokens, traceSpec } from "./subtask/spec";
 import type { Policy } from "./policy/load";
 import { priceOf, tierOf } from "./policy/load";
 import type { Tracks } from "./policy/trackers";
@@ -34,6 +39,7 @@ import type {
   PluginLoadedRecord,
   PolicyState,
   ReportedUsage,
+  SubtaskRecord,
 } from "./trace/schema";
 import { TRACE_SCHEMA_VERSION } from "./trace/schema";
 import type { TraceSink } from "./trace/writer";
@@ -75,6 +81,14 @@ export interface SessionDeps {
   readonly policy: Policy;
   readonly engine: Engine;
 }
+
+/** Starts a sub-task's child process with the model the policy chose (src/subtask/run.ts in Pi). */
+export type SubtaskRunner = (request: {
+  readonly model: ModelRef;
+  readonly thinkingLevel: ThinkingLevel;
+  readonly prompt: string;
+  readonly tools: readonly string[];
+}) => Promise<ChildResult>;
 
 /** What route() passes in; the session adds signals and timing. */
 export type RouteRequestInput = Omit<RouteInput, "secondsSinceLastRequestStart" | "signals">;
@@ -119,6 +133,7 @@ export class RouterSession {
   private referenceCost = 0;
   private health: Tracks = new Map();
   private latency: Tracks = new Map();
+  private subtaskSeq = 0;
 
   constructor(
     readonly sessionId: string,
@@ -177,6 +192,176 @@ export class RouterSession {
       await this.flushPending("route_failed", errorText(error));
       throw error;
     }
+  }
+
+  /**
+   * Sub-task routing (plan T24): the same engine and policy pick the model for a FRESH context
+   * built only from `spec`. It is decided like the first call of a new task (cache cold by
+   * construction, so COLD-CACHE may follow the engine), under the parent's mode (OFF/PIN), floor
+   * (parent's paths + the spec's files), ceiling (the parent task's reference cost) and model
+   * health. The parent's context and cache are not touched, so it is never counted as a switch.
+   * `run` starts the child (src/subtask/run.ts in Pi; a stub in tests). One `subtask` record.
+   */
+  async runSubtask(
+    spec: SubtaskSpec,
+    requestedThinkingLevel: ThinkingLevel,
+    run: SubtaskRunner,
+  ): Promise<{ readonly record: SubtaskRecord; readonly result: ChildResult | null }> {
+    const { policy, engine } = this.deps;
+    const startedAt = this.deps.now();
+    this.subtaskSeq += 1;
+    const prompt = renderSpec(spec);
+    const hints = taskHints(`${spec.goal}\n${spec.deliverable}`);
+    const parent = this.signals.snapshot();
+    const input: RouteInput = {
+      reason: "user",
+      requestedThinkingLevel,
+      previous: null,
+      contextTokens: specTokens(prompt),
+      contextTokensSource: "subtask_spec_chars",
+      messageCount: 1,
+      taskHints: hints,
+      secondsSinceLastRequestStart: null,
+      signals: {
+        pathsTouched: [...new Set([...parent.pathsTouched, ...spec.files])],
+        failedCommandsInARow: 0,
+        turns: [],
+        turnsTotal: 0,
+      },
+    };
+    const state = this.policyState(input, "first_call", startedAt);
+    let advice: Advice | null = null;
+    let engineError: string | null = null;
+    try {
+      advice = engine.recommend(engineInput(input, state));
+    } catch (error: unknown) {
+      engineError = errorText(error);
+    }
+    const base = {
+      type: "subtask" as const,
+      schemaVersion: TRACE_SCHEMA_VERSION,
+      ts: new Date(startedAt).toISOString(),
+      sessionId: this.sessionId,
+      subtaskSeq: this.subtaskSeq,
+      parentSeq: this.seq,
+      spec: traceSpec(spec, prompt),
+      engine: { name: engine.name, taskHints: hints, output: advice, error: engineError },
+      parentContextChanged: false as const,
+    };
+
+    let decision: PolicyDecision;
+    try {
+      decision = decide(policy, this.policyInput(input, advice, state, null, startedAt));
+    } catch (error: unknown) {
+      const record: SubtaskRecord = {
+        ...base,
+        policy: { rule: null, blockedBy: [], why: null, mode: this.mode, state },
+        chosen: null,
+        estimate: null,
+        calls: 0,
+        actual: null,
+        referenceCostUsd: null,
+        outcome: "route_failed",
+        error: errorText(error),
+        errorClass: null,
+        durationMs: null,
+        deliverableChars: 0,
+      };
+      await this.deps.sink.write(record);
+      return { record, result: null };
+    }
+
+    const chosenPrice = priceOf(policy, decision.model);
+    const estimate = priceCall(
+      chosenPrice,
+      { prefixTokens: 0, newInputTokens: specTokens(prompt), expectedOutputTokens: 0 },
+      "first_call",
+    );
+    const result = await run({
+      model: decision.model,
+      thinkingLevel: decision.thinkingLevel,
+      prompt,
+      tools: spec.readOnly ? READ_ONLY_TOOLS : ALL_TOOLS,
+    });
+
+    let reference = 0;
+    const sum = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+    const cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
+    const now = this.deps.now();
+    for (const call of result.calls) {
+      sum.input += call.usage.input;
+      sum.output += call.usage.output;
+      sum.cacheRead += call.usage.cacheRead;
+      sum.cacheWrite += call.usage.cacheWrite;
+      cost.input += call.usage.cost.input;
+      cost.output += call.usage.cost.output;
+      cost.cacheRead += call.usage.cost.cacheRead;
+      cost.cacheWrite += call.usage.cost.cacheWrite;
+      cost.total += call.usage.cost.total;
+      const price = policy.prices.get(`${call.provider}/${call.model}`) ?? chosenPrice;
+      reference += referenceCostUsd(price, {
+        uncachedInput: call.usage.input,
+        cacheRead: call.usage.cacheRead,
+        cacheWrite: call.usage.cacheWrite,
+        output: call.usage.output,
+      });
+      const callClass = call.stopReason === "error" ? classifyError(call.errorMessage) : null;
+      this.health = recordHealth(policy, this.health, decision.model, callClass, now);
+    }
+    this.referenceCost += reference;
+
+    const last = result.calls.at(-1);
+    const outcome: SubtaskRecord["outcome"] =
+      result.spawnError !== null
+        ? "spawn_failed"
+        : result.aborted
+          ? "aborted"
+          : last === undefined || last.stopReason === "error" || result.exitCode !== 0
+            ? "error"
+            : "completed";
+    const error =
+      outcome === "completed"
+        ? null
+        : (result.spawnError ??
+          last?.errorMessage ??
+          (result.stderrTail.trim() === ""
+            ? `child exited with code ${String(result.exitCode)}`
+            : result.stderrTail.trim().slice(-500)));
+    const errorClass: ErrorClass | null =
+      outcome === "error" || outcome === "spawn_failed" ? classifyError(error) : null;
+    const record: SubtaskRecord = {
+      ...base,
+      policy: {
+        rule: decision.rule,
+        blockedBy: decision.blockedBy,
+        why: decision.why,
+        mode: this.mode,
+        state,
+      },
+      chosen: { ...decision.model, thinkingLevel: decision.thinkingLevel },
+      estimate,
+      calls: result.calls.length,
+      actual:
+        result.calls.length === 0
+          ? null
+          : {
+              uncachedInput: sum.input,
+              cacheRead: sum.cacheRead,
+              cacheWrite: sum.cacheWrite,
+              cacheWrite1h: null,
+              output: sum.output,
+              reasoningSubsetOfOutput: null,
+              piCatalogCostUsd: cost,
+            },
+      referenceCostUsd: result.calls.length === 0 ? null : reference,
+      outcome,
+      error,
+      errorClass,
+      durationMs: now - startedAt,
+      deliverableChars: result.finalText.length,
+    };
+    await this.deps.sink.write(record);
+    return { record, result };
   }
 
   /** turn_end: close the turn's signal summary and advance the cooldown clock. */

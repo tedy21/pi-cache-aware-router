@@ -20,7 +20,9 @@ import {
   SCOPE_FROM,
   SCOPE_TO,
   brierScore,
+  evidenceStatus,
   groupFailures,
+  reachedProvider,
   inScope,
   parsePredictions,
   scorePredictions,
@@ -61,8 +63,23 @@ interface RawRecord {
   error?: string | null;
   chosen?: { provider?: string; id?: string } | null;
   engine?: { inputs?: { signals?: { pathsTouched?: string[] } | null } | null } | null;
-  actual?: { cacheRead?: number } | null;
+  actual?: {
+    uncachedInput?: number;
+    cacheRead?: number;
+    cacheWrite?: number;
+    output?: number;
+  } | null;
 }
+
+/** Sessions where we caused the fault on purpose (traces/induced.json). */
+const inducedFile = join(repo, "traces", "induced.json");
+const induced = new Set(
+  existsSync(inducedFile)
+    ? (JSON.parse(readFileSync(inducedFile, "utf8")) as { sessionId: string }[]).map(
+        (e) => e.sessionId,
+      )
+    : [],
+);
 
 const records: ScoredRecord[] = [];
 const files = [...traceFiles(join(repo, "traces")), ...traceFiles(join(repo, "runs"))];
@@ -95,6 +112,14 @@ for (const file of files) {
       chosenTierRank: tier?.rank ?? null,
       pathsTouched: r.engine?.inputs?.signals?.pathsTouched ?? [],
       cacheRead: r.actual?.cacheRead ?? null,
+      tokens:
+        r.actual === null || r.actual === undefined
+          ? null
+          : (r.actual.uncachedInput ?? 0) +
+            (r.actual.cacheRead ?? 0) +
+            (r.actual.cacheWrite ?? 0) +
+            (r.actual.output ?? 0),
+      induced: induced.has(r.sessionId ?? ""),
     });
   }
 }
@@ -154,8 +179,30 @@ for (const s of scores) {
 }
 lines.push("");
 lines.push(
-  `**Brier score: ${brierScore(scores).toFixed(4)}** (mean of (p − outcome)² over ${String(scores.length)} predictions; 0 is perfect, always answering 0.5 scores 0.25).`,
+  `**Brier score: ${brierScore(scores).toFixed(4)}** (mean of (p − outcome)² over ${String(scores.length)} predictions; 0 is perfect, always answering 0.5 scores 0.25). Scope as committed at the interim: every in-scope record counts, induced ones included.`,
 );
+lines.push("");
+const status = evidenceStatus(records);
+const natural = scorePredictions(
+  records.filter((r) => !r.induced),
+  probabilities,
+  floor,
+  adjudications,
+);
+lines.push("**What this score rests on:**");
+lines.push("");
+lines.push(`- In-scope decision records: ${String(status.inScope)}.`);
+lines.push(
+  `- Records where a provider answered (a completed call, reported tokens, or an error from the provider itself; not "no credentials" or a network failure on our side): **${String(status.reachedProvider)}**.`,
+);
+lines.push(
+  `- Records from faults we caused on purpose (\`traces/induced.json\`): ${String(status.induced)}. They cannot decide a prediction without a written ruling. Brier over the other records only: ${brierScore(natural).toFixed(4)}.`,
+);
+if (status.reachedProvider === 0) {
+  lines.push(
+    "- **No in-scope record reached a provider.** Every outcome of 0 above means the event had no chance to happen, not that it was avoided, so this score is not evidence of calibration yet.",
+  );
+}
 lines.push("");
 lines.push("## Every failure in the decision records");
 lines.push("");
@@ -163,14 +210,16 @@ lines.push(
   "Grouped by error class (`src/policy/errors.ts`, applied to the recorded error text, so older records without `errorClass` are classed the same way).",
 );
 lines.push("");
-lines.push("| Class | Records | In scope | Matches a prediction | Example error | Records |");
-lines.push("|---|---|---|---|---|---|");
+lines.push(
+  "| Class | Records | In scope | Reached a provider | Induced | Matches a prediction | Example error | Records |",
+);
+lines.push("|---|---|---|---|---|---|---|---|");
 for (const g of groupFailures(records)) {
   const inScopeCount = g.records.filter(inScope).length;
   const matched = [...new Set(g.records.flatMap((r) => predictionFor(r.ref)))];
   const example = (g.records[0]?.error ?? "").replaceAll("|", "\\|").slice(0, 120);
   lines.push(
-    `| ${g.errorClass} | ${String(g.records.length)} | ${String(inScopeCount)} | ${matched.length === 0 ? "none" : matched.join(", ")} | ${example} | ${g.records.map((r) => `\`${r.ref}\``).join(", ")} |`,
+    `| ${g.errorClass} | ${String(g.records.length)} | ${String(inScopeCount)} | ${String(g.records.filter(reachedProvider).length)} | ${String(g.records.filter((r) => r.induced).length)} | ${matched.length === 0 ? "none" : matched.join(", ")} | ${example} | ${g.records.map((r) => `\`${r.ref}\``).join(", ")} |`,
   );
 }
 const notesFile = join(repo, "docs", "failures-notes.md");

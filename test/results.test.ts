@@ -127,6 +127,48 @@ describe("parsing run files", () => {
   });
 });
 
+describe("usage and summary entries (sub-tasks, compaction)", () => {
+  const withExtras = [
+    line("openrouter", "lightning", 0, 1_000, { input: 10_000, output: 100 }),
+    JSON.stringify({
+      type: "usage",
+      kind: "subagent",
+      provider: "google",
+      model: "hydrogen",
+      usage: { input: 2_000, output: 50, cacheRead: 0, cacheWrite: 0 },
+    }),
+    JSON.stringify({
+      type: "compaction",
+      summary: "s",
+      usage: { input: 9_000, output: 400, cacheRead: 0, cacheWrite: 0 },
+    }),
+    line("openrouter", "lightning", 2_000, 3_000, { input: 500, output: 10 }),
+  ].join("\n");
+
+  it("counts sub-task usage and the compaction summary as calls with tokens", () => {
+    const calls = parsePiSession(withExtras, "s");
+    expect(calls.map((c) => c.source)).toEqual(["message", "usage", "summary", "message"]);
+    expect(calls[2]).toMatchObject({
+      provider: "openrouter",
+      model: "lightning",
+      uncachedInput: 9_000,
+    });
+  });
+
+  it("sub-task usage is priced and counted, but is not a switch of the main conversation", () => {
+    const cell = summarizeCell("Best", "t", PASS, parsePiSession(withExtras, "s"), priceOf);
+    expect(cell).toMatchObject({ calls: 2, subtaskCalls: 1, switches: 0 });
+    expect(cell.tokens.uncachedInput).toBe(21_500);
+    expect(cell.models).toEqual(["google/hydrogen", "openrouter/lightning"]);
+  });
+
+  it("a summary before any response cannot be attributed: error, not a guess", () => {
+    expect(() =>
+      parsePiSession(JSON.stringify({ type: "compaction", usage: { input: 1 } }), "s"),
+    ).toThrow(RunFileError);
+  });
+});
+
 describe("one cell", () => {
   const cell = summarizeCell("Best", "t1", PASS, parsePiSession(SESSION, "s"), priceOf);
 

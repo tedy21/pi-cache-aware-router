@@ -19,6 +19,13 @@ export const CONFIGS = ["A", "B", "Best"] as const;
 export type Config = (typeof CONFIGS)[number];
 
 export interface PiCall {
+  /**
+   * message = an assistant response in the main conversation; usage = a `usage` entry (sub-tasks
+   * via pi.appendUsage); summary = compaction or branch-summary usage, which names no model, so it
+   * is attributed to the model of the response before it (Pi summarizes with the session's model:
+   * inferred, not documented).
+   */
+  readonly source: "message" | "usage" | "summary";
   readonly provider: string;
   readonly model: string;
   readonly stopReason: string;
@@ -37,9 +44,11 @@ function num(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-/** Assistant responses in a Pi session file, in order. */
+/** Every LLM call in a Pi session file, in order: responses, usage entries, summaries. */
 export function parsePiSession(text: string, where: string): PiCall[] {
   const calls: PiCall[] = [];
+  let lastProvider: string | null = null;
+  let lastModel: string | null = null;
   const lines = text.split("\n").filter((l) => l.trim() !== "");
   for (const [index, line] of lines.entries()) {
     let entry: unknown;
@@ -49,14 +58,53 @@ export function parsePiSession(text: string, where: string): PiCall[] {
       throw new RunFileError(`${where}:${String(index + 1)}: not JSON`);
     }
     if (typeof entry !== "object" || entry === null) continue;
-    const e = entry as { type?: unknown; timestamp?: unknown; message?: unknown };
-    if (e.type !== "message" || typeof e.message !== "object" || e.message === null) continue;
-    const m = e.message as Record<string, unknown>;
+    const e = entry as Record<string, unknown>;
+    const usageOf = (u: unknown) => (u ?? {}) as Record<string, unknown>;
+    if (e["type"] === "usage") {
+      const usage = usageOf(e["usage"]);
+      calls.push({
+        source: "usage",
+        provider: String(e["provider"]),
+        model: String(e["model"]),
+        stopReason: `usage:${String(e["kind"])}`,
+        uncachedInput: num(usage["input"]),
+        cacheRead: num(usage["cacheRead"]),
+        cacheWrite: num(usage["cacheWrite"]),
+        output: num(usage["output"]),
+        latencyMs: null,
+      });
+      continue;
+    }
+    if (
+      (e["type"] === "compaction" || e["type"] === "branch_summary") &&
+      e["usage"] !== undefined
+    ) {
+      if (lastProvider === null || lastModel === null) {
+        throw new RunFileError(`${where}:${String(index + 1)}: summary usage before any response`);
+      }
+      const usage = usageOf(e["usage"]);
+      calls.push({
+        source: "summary",
+        provider: lastProvider,
+        model: lastModel,
+        stopReason: e["type"],
+        uncachedInput: num(usage["input"]),
+        cacheRead: num(usage["cacheRead"]),
+        cacheWrite: num(usage["cacheWrite"]),
+        output: num(usage["output"]),
+        latencyMs: null,
+      });
+      continue;
+    }
+    if (e["type"] !== "message" || typeof e["message"] !== "object" || e["message"] === null)
+      continue;
+    const m = e["message"] as Record<string, unknown>;
     if (m["role"] !== "assistant") continue;
-    const usage = (m["usage"] ?? {}) as Record<string, unknown>;
+    const usage = usageOf(m["usage"]);
     const started = typeof m["timestamp"] === "number" ? m["timestamp"] : null;
-    const ended = typeof e.timestamp === "string" ? Date.parse(e.timestamp) : NaN;
-    calls.push({
+    const ended = typeof e["timestamp"] === "string" ? Date.parse(e["timestamp"]) : NaN;
+    const call: PiCall = {
+      source: "message",
       provider: String(m["provider"]),
       model: String(m["model"]),
       stopReason: String(m["stopReason"]),
@@ -65,7 +113,12 @@ export function parsePiSession(text: string, where: string): PiCall[] {
       cacheWrite: num(usage["cacheWrite"]),
       output: num(usage["output"]),
       latencyMs: started !== null && Number.isFinite(ended) ? ended - started : null,
-    });
+    };
+    calls.push(call);
+    if (reachedProvider(call)) {
+      lastProvider = call.provider;
+      lastModel = call.model;
+    }
   }
   return calls;
 }
@@ -142,7 +195,10 @@ export interface CellSummary {
   readonly passed: boolean;
   readonly reward: number | null;
   readonly exception: string | null;
+  /** Assistant responses in the main conversation. */
   readonly calls: number;
+  /** Usage entries (sub-task calls recorded with pi.appendUsage); tokens and cost are included. */
+  readonly subtaskCalls: number;
   readonly errorCalls: number;
   readonly tokens: {
     readonly uncachedInput: number;
@@ -186,8 +242,11 @@ export function summarizeCell(
       throw new RunFileError(`${config}/${task}: no price row for ${key} (policy/prices.yaml)`);
     }
     models.add(key);
-    if (lastModel !== null && lastModel !== key) switches += 1;
-    lastModel = key;
+    // Sub-task and summary usage is not a model change of the main conversation.
+    if (call.source === "message") {
+      if (lastModel !== null && lastModel !== key) switches += 1;
+      lastModel = key;
+    }
     tokens.uncachedInput += call.uncachedInput;
     tokens.cacheRead += call.cacheRead;
     tokens.cacheWrite += call.cacheWrite;
@@ -205,7 +264,8 @@ export function summarizeCell(
     passed: harbor.reward !== null && harbor.reward >= 1,
     reward: harbor.reward,
     exception: harbor.exception,
-    calls: calls.length,
+    calls: calls.filter((c) => c.source === "message").length,
+    subtaskCalls: calls.filter((c) => c.source === "usage").length,
     errorCalls: calls.filter((c) => c.stopReason === "error").length,
     tokens,
     paid,

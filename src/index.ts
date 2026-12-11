@@ -27,10 +27,28 @@ import {
   ROUTE_USAGE,
 } from "./ui/route-command";
 import { formatModel } from "./types";
+import { runChild } from "./subtask/run";
 import { ROUTER_VERSION } from "./version";
+import { Type } from "typebox";
 
 export const VIRTUAL_PROVIDER = "copperline";
 export const VIRTUAL_ID = "auto";
+export const SUBTASK_TOOL = "routed_subtask";
+
+const SubtaskParams = Type.Object({
+  goal: Type.String({ description: "What the sub-task must achieve, in one or two sentences." }),
+  context: Type.String({
+    description:
+      "Everything the sub-task needs to know. It starts with a fresh context and cannot see this conversation.",
+  }),
+  files: Type.Array(Type.String(), { description: "Paths the sub-task should read or change." }),
+  deliverable: Type.String({ description: "What the sub-task must return." }),
+  readOnly: Type.Optional(
+    Type.Boolean({
+      description: "Default true: read-only tools. False lets it run bash and edit files.",
+    }),
+  ),
+});
 
 /** policy/ sits next to src/ in the repo and in the container (/opt/router/policy). */
 const SHIPPED_POLICY_DIR = fileURLToPath(new URL("../policy", import.meta.url));
@@ -126,7 +144,63 @@ export default function copperlineRouter(pi: ExtensionAPI): void {
     },
   });
 
+  pi.registerTool({
+    name: SUBTASK_TOOL,
+    label: "Routed sub-task",
+    description:
+      "Run a self-contained part of the work in a FRESH context, on a model the router picks for it (cheaper for simple look-ups, stronger for hard parts). Write a complete spec: the sub-task sees only goal, context, files and deliverable, never this conversation. Returns the deliverable.",
+    promptSnippet: `${SUBTASK_TOOL}: delegate a self-contained part of the work, with a written spec, to a fresh context on a routed model`,
+    parameters: SubtaskParams,
+    async execute(_toolCallId, params, signal, _onUpdate, ctx) {
+      const current = await sessionFor(ctx);
+      const spec = {
+        goal: params.goal,
+        context: params.context,
+        files: params.files,
+        deliverable: params.deliverable,
+        readOnly: params.readOnly ?? true,
+      };
+      // Pi's CLI script: the child is the same pinned Pi, run with -ne (no extensions, no router).
+      const script = process.argv[1];
+      const { record, result } = await current.runSubtask(
+        spec,
+        ctx.thinkingLevel ?? policy.start.effort,
+        (request) =>
+          runChild({
+            command: script === undefined ? ["pi"] : [process.execPath, script],
+            model: formatModel(request.model),
+            thinkingLevel: request.thinkingLevel,
+            tools: request.tools,
+            prompt: request.prompt,
+            cwd: ctx.cwd,
+            signal,
+          }),
+      );
+      // Pi's session totals (footer, /session, the session file) include the child's usage.
+      for (const call of result?.calls ?? []) {
+        pi.appendUsage({
+          kind: "subagent",
+          provider: call.provider,
+          model: call.model,
+          usage: call.usage,
+          note: `${SUBTASK_TOOL} #${String(record.subtaskSeq)} (${record.policy.rule ?? "route_failed"})`,
+        });
+      }
+      const head = `[${SUBTASK_TOOL} #${String(record.subtaskSeq)}: ${record.chosen === null ? "no model" : formatModel(record.chosen)} by ${record.policy.rule ?? "route_failed"}, ${record.outcome}]`;
+      const body =
+        record.outcome === "completed"
+          ? (result?.finalText ?? "")
+          : `Error: ${record.error ?? "unknown"}`;
+      return { content: [{ type: "text", text: `${head}\n${body}` }], details: undefined };
+    },
+  });
+
   pi.on("session_start", async (_event, ctx) => {
+    // Configurations A and B pin a real model: keep the tool out of their prompt so they stay
+    // plain Pi. Only copperline/auto (Best) offers sub-tasks.
+    if (ctx.model?.provider !== VIRTUAL_PROVIDER) {
+      pi.setActiveTools(pi.getActiveTools().filter((name) => name !== SUBTASK_TOOL));
+    }
     const current = await sessionFor(ctx);
     await current
       .pluginLoaded({ routerVersion: ROUTER_VERSION, piVersion: PI_VERSION })

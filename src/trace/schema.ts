@@ -10,9 +10,10 @@ import type { ModelRef, RouteInput, ThinkingLevel } from "../types";
  * v2: plugin_loaded.policy. v3: engine advice + policy decision split (engine.output = Advice,
  * policy = rule, blockedBy, why, mode, state); `Decision` removed. v4: engine.inputs.signals.turnsTotal
  * (absolute turn count; training labels need it, `turns` is a 20-turn window). v5: errorClass on
- * decision records (FAILOVER by error class, plan T21b).
+ * decision records (FAILOVER by error class, plan T21b). v6: `subtask` records (sub-task routing,
+ * plan T24).
  */
-export const TRACE_SCHEMA_VERSION = 5;
+export const TRACE_SCHEMA_VERSION = 6;
 
 /** Token counts as the provider reported them through Pi (pi-ai `Usage`). */
 export interface ReportedUsage {
@@ -157,4 +158,56 @@ export interface DecisionEstimate {
   readonly switches: readonly SwitchEstimate[];
 }
 
-export type TraceRecord = PluginLoadedRecord | DecisionRecord;
+/**
+ * One sub-task (the second routing level, src/subtask/): the written spec, the policy's choice for
+ * it, what that choice was expected to cost, and what the child process actually used.
+ */
+export interface SubtaskRecord {
+  readonly type: "subtask";
+  readonly schemaVersion: number;
+  readonly ts: string;
+  readonly sessionId: string;
+  /** Order among this session's sub-tasks, from 1. */
+  readonly subtaskSeq: number;
+  /** seq of the parent's latest decision record: the call whose tool call started this sub-task. */
+  readonly parentSeq: number;
+  /** The whole context the child gets is renderSpec(spec); fields capped, sha256 over the full prompt. */
+  readonly spec: {
+    readonly goal: string;
+    readonly context: string;
+    readonly files: readonly string[];
+    readonly deliverable: string;
+    readonly readOnly: boolean;
+    readonly promptChars: number;
+    readonly sha256: string;
+  };
+  readonly engine: {
+    readonly name: string;
+    readonly taskHints: readonly string[];
+    readonly output: Advice | null;
+    readonly error: string | null;
+  };
+  readonly policy: {
+    readonly rule: RuleId | null;
+    readonly blockedBy: readonly RuleId[];
+    readonly why: string | null;
+    readonly mode: RouteMode;
+    readonly state: PolicyState;
+  };
+  readonly chosen: (ModelRef & { readonly thinkingLevel: ThinkingLevel }) | null;
+  /** Always cold: a fresh context has nothing cached. Prices the spec as new input on `chosen`. */
+  readonly estimate: CallEstimate | null;
+  /** What the parent keeps: its context and its prompt cache are untouched by a sub-task. */
+  readonly parentContextChanged: false;
+  readonly calls: number;
+  /** Sum over the child's assistant messages, as the provider reported them. */
+  readonly actual: ReportedUsage | null;
+  readonly referenceCostUsd: number | null;
+  readonly outcome: "completed" | "error" | "aborted" | "route_failed" | "spawn_failed";
+  readonly error: string | null;
+  readonly errorClass: ErrorClass | null;
+  readonly durationMs: number | null;
+  readonly deliverableChars: number;
+}
+
+export type TraceRecord = PluginLoadedRecord | DecisionRecord | SubtaskRecord;

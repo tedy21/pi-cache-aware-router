@@ -30,6 +30,24 @@ export interface ScoredRecord {
   readonly chosenTierRank: number | null;
   readonly pathsTouched: readonly string[];
   readonly cacheRead: number | null;
+  /** Reported tokens (all input + output); 0 or null when no usage came back. */
+  readonly tokens: number | null;
+  /** Session listed in traces/induced.json: a fault we caused on purpose (network off, dummy keys). */
+  readonly induced: boolean;
+}
+
+/**
+ * Errors raised on our side before any provider answered: no key configured, or no network.
+ * Such a record is not a provider observation.
+ */
+const LOCAL_ERROR =
+  /which has no credentials|no api key found|getaddrinfo|eai_again|enotfound|econnrefused/i;
+
+/** The call got an answer from a provider: completed, reported tokens, or a provider error. */
+export function reachedProvider(r: ScoredRecord): boolean {
+  if (r.outcome === "completed") return true;
+  if (r.tokens !== null && r.tokens > 0) return true;
+  return r.outcome === "error" && !LOCAL_ERROR.test(r.error ?? "");
 }
 
 /** Probabilities from PREDICTIONS.md's summary table (the `**0.40**` column). */
@@ -164,20 +182,42 @@ export function scorePredictions(
               ? testS5(scoped)
               : testRoutingA(scoped);
     const ruling = adjudications.find((a) => a.prediction === id);
-    const needsRuling = twoPart && matches.length > 0 && ruling === undefined;
-    const happened = matches.length > 0 && (!twoPart || ruling?.partB === true);
+    // A fault we caused on purpose must not decide a prediction silently: it needs a written ruling.
+    const inducedOnly = matches.length > 0 && matches.every((m) => m.induced);
+    const needsRuling = (twoPart || inducedOnly) && matches.length > 0 && ruling === undefined;
+    const happened = matches.length > 0 && (twoPart || inducedOnly ? ruling?.partB === true : true);
     const outcome: 0 | 1 = happened ? 1 : 0;
-    const note = !twoPart
-      ? matches.length > 0
-        ? `${String(matches.length)} record(s) meet the Test`
-        : "no record meets the Test"
-      : matches.length === 0
-        ? "part (a) never matched, so part (b) is not reached"
-        : ruling === undefined
-          ? "part (a) matched; part (b) needs a written ruling"
-          : `part (a) matched; part (b) ${ruling.partB ? "holds" : "does not hold"}: ${ruling.evidence}`;
+    const note =
+      inducedOnly && !twoPart
+        ? ruling === undefined
+          ? "only induced records meet the Test; needs a written ruling"
+          : `only induced records meet the Test; ruling: ${ruling.partB ? "counts" : "does not count"}: ${ruling.evidence}`
+        : !twoPart
+          ? matches.length > 0
+            ? `${String(matches.length)} record(s) meet the Test`
+            : "no record meets the Test"
+          : matches.length === 0
+            ? "part (a) never matched, so part (b) is not reached"
+            : ruling === undefined
+              ? "part (a) matched; part (b) needs a written ruling"
+              : `part (a) matched; part (b) ${ruling.partB ? "holds" : "does not hold"}: ${ruling.evidence}`;
     return { id, p, matches, needsRuling, outcome, brier: (p - outcome) ** 2, note };
   });
+}
+
+export interface EvidenceStatus {
+  readonly inScope: number;
+  readonly reachedProvider: number;
+  readonly induced: number;
+}
+
+export function evidenceStatus(records: readonly ScoredRecord[]): EvidenceStatus {
+  const scoped = records.filter(inScope);
+  return {
+    inScope: scoped.length,
+    reachedProvider: scoped.filter(reachedProvider).length,
+    induced: scoped.filter((r) => r.induced).length,
+  };
 }
 
 export function brierScore(scores: readonly PredictionScore[]): number {

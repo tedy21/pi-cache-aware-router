@@ -179,6 +179,26 @@ export function decide(policy: Policy, input: PolicyInput): PolicyDecision {
     }
     // START uses the policy's start effort; a followed advice (COLD-CACHE) brings its own.
     const effort = rule === "COLD-CACHE" ? advisedEffort : effortFor(policy.start.effort);
+    // FAILOVER on a fresh start: after a failed call Pi gives no `previous` (F10), so a retry lands
+    // here. If every model of the tier is resting after errors, go up (same tier or higher, never
+    // lower); if none is healthy, fail loudly. (Found in a container run, 2026-12-12, F18.)
+    if (tier.models.every((m) => input.isUnhealthy(m))) {
+      const higher = policy.tiers.find(
+        (t) => t.rank > tier.rank && t.models.some((m) => !input.isUnhealthy(m)),
+      );
+      if (higher === undefined) {
+        throw new NoAllowedModelError(
+          `Every allowed model at tier ${tier.name} or above is resting after errors.`,
+        );
+      }
+      const healthy = pickModel(higher, input, "FAILOVER");
+      return result(
+        healthy,
+        "FAILOVER",
+        `${why} Every ${tier.name} model is resting after errors; moved up to ${formatModel(healthy)} (${higher.name}).`,
+        effort,
+      );
+    }
     return result(pickModel(tier, input, rule), rule, why, effort);
   }
 
@@ -294,6 +314,12 @@ export function decide(policy: Policy, input: PolicyInput): PolicyDecision {
       );
     }
     const model = pickModel(capped.tier, input, "COLD-CACHE");
+    if (input.isUnhealthy(model)) {
+      return stay(
+        "FAILOVER",
+        `Advice was ${capped.tier.name}, but its models are resting after errors: stayed.`,
+      );
+    }
     return result(
       model,
       "COLD-CACHE",
@@ -313,6 +339,12 @@ export function decide(policy: Policy, input: PolicyInput): PolicyDecision {
       );
     }
     const model = pickModel(policy.tiers[currentTier.rank - 1] ?? target, input, "STEP-DOWN-CLEAN");
+    if (input.isUnhealthy(model)) {
+      return stay(
+        "FAILOVER",
+        `A step-down to ${formatModel(model)} is blocked: it is resting after errors.`,
+      );
+    }
     const payback = input.estimateTo(model)?.paysBackWithinCalls ?? null;
     const limit = rules["SWITCH-PAYBACK"].pays_back_within_calls;
     if (payback === null || payback > limit) {

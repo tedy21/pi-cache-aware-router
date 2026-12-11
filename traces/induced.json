@@ -1,0 +1,14 @@
+[
+  {
+    "sessionId": "01a26715-c804-7102-966a-cbe66a220303",
+    "fault": "network off (docker run --network none) with dummy keys",
+    "why": "check that routed_subtask is offered only on copperline/auto; reproduced bug F18 (before the fix)",
+    "doc": "docs/experiments/2026-12-12-t24-subtasks-and-f18.md"
+  },
+  {
+    "sessionId": "01a26718-5f98-759f-a9c8-57d697666f69",
+    "fault": "network off (docker run --network none) with dummy keys",
+    "why": "re-run after the F18 fix: FAILOVER on retry 3",
+    "doc": "docs/experiments/2026-12-12-t24-subtasks-and-f18.md"
+  }
+]

@@ -117,7 +117,7 @@ export function renderResults(input: ResultsInput): string {
   lines.push("## Per task");
   lines.push("");
   lines.push(
-    "| Task | Config | Pass | Reward | Calls (errors) | Input uncached / cache read / cache write / output tokens | Reference cost | Wall-clock | Switches | Models | Run files |",
+    "| Task | Config | Pass | Reward | Calls (errors) + sub-task calls | Input uncached / cache read / cache write / output tokens | Reference cost | Wall-clock | Switches | Models | Run files |",
   );
   lines.push("|---|---|---|---|---|---|---|---|---|---|---|");
   for (const c of input.cells) {
@@ -125,7 +125,7 @@ export function renderResults(input: ResultsInput): string {
     const reward = c.reward === null ? "none" : String(c.reward);
     const pass = c.passed ? "yes" : c.exception === null ? "no" : `no (${c.exception})`;
     lines.push(
-      `| ${c.task} | ${c.config} | ${pass} | ${reward} | ${String(c.calls)} (${String(c.errorCalls)}) | ${String(t.uncachedInput)} / ${String(t.cacheRead)} / ${String(t.cacheWrite)} / ${String(t.output)} | ${usd(c.reference.total)} | ${sec(c.wallClockSec)} | ${String(c.switches)} | ${c.models.map((m) => `\`${m}\``).join(", ") || "none"} | [${c.runDir}](${c.runDir}) |`,
+      `| ${c.task} | ${c.config} | ${pass} | ${reward} | ${String(c.calls)} (${String(c.errorCalls)}) + ${String(c.subtaskCalls)} | ${String(t.uncachedInput)} / ${String(t.cacheRead)} / ${String(t.cacheWrite)} / ${String(t.output)} | ${usd(c.reference.total)} | ${sec(c.wallClockSec)} | ${String(c.switches)} | ${c.models.map((m) => `\`${m}\``).join(", ") || "none"} | [${c.runDir}](${c.runDir}) |`,
     );
   }
   lines.push("");
@@ -135,7 +135,7 @@ export function renderResults(input: ResultsInput): string {
     "- **Passed:** Harbor verifier reward ≥ 1 (`harbor-result.json`). A trial that raised an exception counts as not passed and the exception is shown.",
   );
   lines.push(
-    "- **Calls, tokens:** every assistant response in Pi's session file (`pi-session.jsonl`), the same source for A, B and Best. Responses that never reached a provider (no usage) are counted as calls but have no tokens or cost.",
+    "- **Calls, tokens:** every LLM call in Pi's session file (`pi-session.jsonl`), the same source for A, B and Best: assistant responses, sub-task usage entries (`pi.appendUsage`, Best only) and compaction summaries. A summary names no model, so it is priced as the model of the response before it (inferred: Pi summarizes with the session's model). Responses that never reached a provider (no usage) are counted as calls but have no tokens or cost.",
   );
   lines.push(
     "- **Paid:** $0 for models billed `free_tier` in prices.yaml, list price otherwise. **Reference:** list price for every call. Cached input = cache-read tokens; uncached input = input + cache-write tokens. Reference cost is what the same tokens would have cost, not money saved.",

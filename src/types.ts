@@ -32,7 +32,8 @@ export interface RouteInput {
    * after), or, when Pi has none (always on the first call, F8), Pi's own `estimateTokens`
    * (characters / 4, system prompt and tool definitions included) summed over the request.
    */
-  readonly contextTokensSource: "pi_context_usage" | "pi_estimate_tokens" | "unknown";
+  readonly contextTokensSource:
+    "pi_context_usage" | "pi_estimate_tokens" | "subtask_spec_chars" | "unknown";
   readonly messageCount: number;
   /** Run signals from tool events so far (src/signals/collector.ts). No message text. */
   readonly signals: {

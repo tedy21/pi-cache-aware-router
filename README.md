@@ -22,7 +22,7 @@ Run Pi only in a container or VM without your own credentials on it (Pi has no p
 npm install -g --ignore-scripts @earendil-works/pi-coding-agent@1.8.0 && pi install git:github.com/tedy21/pi-cache-aware-router@final
 ```
 
-Then select the router with `pi --model copperline/auto`. `pi install` reads the `pi.extensions` entry in `package.json` (`./src/index.ts`) and installs the one runtime dependency (`yaml`). Pi itself and `typebox` are peer dependencies that Pi provides. This was checked in a throwaway container with a local copy of the package: `plugin_loaded` was written with no `-e` flag. The `final` tag is created at submission (plan T33).
+Then select the router with `pi --model copperline/auto`. `pi install` reads the `pi.extensions` entry in `package.json` (`./src/index.ts`) and installs the one runtime dependency (`yaml`). Pi itself and `typebox` are peer dependencies that Pi provides. Routed sub-tasks are an explicit capability: set `COPPERLINE_SUBTASKS=1` before starting Pi to register `routed_subtask`; the extension does not alter the active tools later in the session. This was checked in a throwaway container with a local copy of the package: `plugin_loaded` was written with no `-e` flag. The `final` tag is created at submission (plan T33).
 
 ## Run a configuration through Harbor on a list of task ids
 
@@ -59,6 +59,8 @@ npm run traces:heldout   # traces/heldout/Best/: the Best decision records joine
   - The policy rules *decide* (`src/policy/decide.ts`). Every decision record names the one rule that decided.
   - Floors (`payments/`, `auth/`), mid-turn stays, cooldowns, the switch limit, the cost ceiling and the stay-versus-switch cost check are never overridden by the engine.
 - **Per sub-task:** on `copperline/auto` the model can call `routed_subtask` with a written spec. The same policy picks the sub-task's model. It runs in a child Pi with a fresh context that contains only the spec, and its usage is added back with `pi.appendUsage`.
+
+Sub-task routing is an explicit startup capability (`COPPERLINE_SUBTASKS=1`). The Harbor runner enables it for Best only; A and B keep Pi's original tool declarations. The extension never changes the parent's active tools in `session_start`. For local use, set the flag before starting the routed Pi process.
 - **Failures:** provider errors are classed as 413, 429, auth, 5xx or other. The model that failed rests, and the call moves to a model of the same tier or higher. When nothing healthy is left, the request fails loudly. There is never a silent fallback.
 - **Traces:** one JSONL record per decision and per sub-task, holding:
   - engine input and advice;

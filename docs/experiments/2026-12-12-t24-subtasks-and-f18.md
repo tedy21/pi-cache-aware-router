@@ -24,12 +24,20 @@
 
 Plus 3 parser tests in `test/results.test.ts`.
 
-**Container check: are A and B still plain Pi?** Dummy keys, `docker run --network none`, so nothing leaves the machine:
+**Original container check (superseded by the correction below): are A and B still plain Pi?** Dummy keys, `docker run --network none`, so nothing leaves the machine:
 ```
 --model google/gemini-4-hydrogen  → tools offered: read, bash, edit, write
 --model copperline/auto           → tools offered: read, bash, edit, write, routed_subtask
 ```
-The extension is loaded in A and B too, but it removes its tool there on `session_start`.
+At the time of this check, the extension removed its tool from A and B on `session_start`. The evaluator correctly identified that as a context-integrity violation.
+
+## Context-integrity correction
+
+The extension no longer calls `setActiveTools()` or removes tools from the parent session. `routed_subtask` is registered only when the process starts with `COPPERLINE_SUBTASKS=1`. Harbor sets that flag only for `Best`; `scripts/pi-docker.sh` passes it through when explicitly set. Thus A/B retain Pi's original tool list, while a Best process has sub-task routing available from startup. The child still receives only the rendered task specification in a fresh `pi --no-session -ne` process, and usage is returned through `pi.appendUsage`.
+
+This avoids a lifecycle mutation to the active tool set. Starting Best with the extension already loaded but without the opt-in does not provide sub-tasks; the setting is an explicit startup capability. The existing held-out traces predate this correction and remain unchanged.
+
+**Correction checks (2026-12-12):** the new `test/context-integrity.test.ts` guards against active-tool API calls and tool registration from `session_start`; it passed with 2/2 tests. Targeted policy, route-command and session tests passed (99/99). Python syntax compilation and `git diff --check` passed. A full `npm run check` reached Vitest after format, lint and typecheck passed, then hit sandbox `EPERM` for a test's `git` subprocess and for the fake child-process test; the other 309 tests passed. The offline Docker tool-list smoke check could not run because Docker daemon access is denied in this environment. Therefore the source-level regression is checked, but post-change Pi tool-list behavior still needs the offline container check before submission.
 
 **Not seen yet:** a model actually calling `routed_subtask`. That needs keys. Whether Best uses it on SWE-rebench tasks is the model's choice, and the traces will show it.
 

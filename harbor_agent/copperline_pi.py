@@ -108,6 +108,10 @@ class CopperlinePi(Pi):
         # steps get no keys.
         if env is not None:
             env = {**self._router_env(), **env}
+            # Opt in only for Best. A and B keep Pi's original tool declarations; extensions
+            # must not remove tools from the parent context in session_start.
+            if "--model copperline/auto" in command:
+                env["COPPERLINE_SUBTASKS"] = "1"
             trace_dir = shlex.quote(env["ROUTER_TRACE_DIR"])
             command = f"mkdir -p {trace_dir} && {command}"
         return await super().exec_as_agent(

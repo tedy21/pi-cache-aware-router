@@ -1,0 +1,8 @@
+Receipt for task 01a26b85-b93b-71a2-b6fe-7d4adce49269 (policy 1.3.0, prices 2026-12-12, engine rules, routing on)
+Calls: 7 decisions, 2 completed, 2 errors, 3 route failures; 1 model switches
+Model mix:
+  google/gemini-4-hydrogen [frontier]: 1 calls, cache hit n/a, actual $0.0000, reference $0.0000
+  nvidia/nvidia/nemotron-3.5-lightning-30b-a3b [economy]: 3 calls, cache hit 0.0%, actual $0.0000, reference $0.0007
+Total: cache hit 0.0%, actual $0.0000, reference $0.0007 (list prices 2026-12-12)
+Pinned-A ESTIMATE (google/gemini-4-hydrogen): $0.0156. The token counts this task actually used, repriced at A's list prices. Not a measurement: A would have written different answers, taken a different number of turns, and kept its cache where the router switched. The measured comparison is the A runs in RESULTS.md.
+Rules that decided: FAILOVER x1, START x1, STAY-CONTINUATION x1, STAY-DEFAULT x1

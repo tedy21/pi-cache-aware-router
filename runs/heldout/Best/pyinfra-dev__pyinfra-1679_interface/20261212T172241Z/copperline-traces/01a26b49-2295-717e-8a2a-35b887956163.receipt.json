@@ -1,0 +1,62 @@
+{
+  "type": "receipt",
+  "schemaVersion": 1,
+  "sessionId": "01a26b49-2295-717e-8a2a-35b887956163",
+  "ts": "2026-12-12T17:32:34.074Z",
+  "policy": {
+    "version": "1.3.0",
+    "pricesVersion": "2026-12-12",
+    "sha256": "486b7305f3cffdf5e8d6247a0cdb7a7693fd2e03f51ac29c09ce73eb4fde340b"
+  },
+  "engine": "rules",
+  "modeAtEnd": {
+    "kind": "auto"
+  },
+  "calls": {
+    "decisions": 72,
+    "completed": 72,
+    "error": 0,
+    "aborted": 0,
+    "incomplete": 0,
+    "routeFailed": 0,
+    "noResponseObserved": 0
+  },
+  "switches": 0,
+  "rules": {
+    "START": 1,
+    "STAY-CONTINUATION": 71
+  },
+  "models": [
+    {
+      "model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "tier": "economy",
+      "calls": 72,
+      "tokens": {
+        "uncachedInput": 93217,
+        "cacheRead": 1533312,
+        "cacheWrite": 0,
+        "output": 12218
+      },
+      "cacheHitRate": 0.9426896169696328,
+      "actualCostUsd": 0,
+      "referenceCostUsd": 0.02430191
+    }
+  ],
+  "totals": {
+    "tokens": {
+      "uncachedInput": 93217,
+      "cacheRead": 1533312,
+      "cacheWrite": 0,
+      "output": 12218
+    },
+    "cacheHitRate": 0.9426896169696328,
+    "actualCostUsd": 0,
+    "referenceCostUsd": 0.02430191
+  },
+  "pinnedAEstimate": {
+    "label": "estimate",
+    "model": "google/gemini-4-hydrogen",
+    "referenceCostUsd": 0.3464589,
+    "method": "The token counts this task actually used, repriced at A's list prices. Not a measurement: A would have written different answers, taken a different number of turns, and kept its cache where the router switched. The measured comparison is the A runs in RESULTS.md."
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "type": "receipt",
+  "schemaVersion": 1,
+  "sessionId": "01a26b52-e7e8-723c-993f-85755f0cac46",
+  "ts": "2026-12-12T17:36:53.887Z",
+  "policy": {
+    "version": "1.3.0",
+    "pricesVersion": "2026-12-12",
+    "sha256": "486b7305f3cffdf5e8d6247a0cdb7a7693fd2e03f51ac29c09ce73eb4fde340b"
+  },
+  "engine": "rules",
+  "modeAtEnd": {
+    "kind": "auto"
+  },
+  "calls": {
+    "decisions": 33,
+    "completed": 31,
+    "error": 2,
+    "aborted": 0,
+    "incomplete": 0,
+    "routeFailed": 0,
+    "noResponseObserved": 0
+  },
+  "switches": 1,
+  "rules": {
+    "START": 1,
+    "STAY-CONTINUATION": 31,
+    "FAILOVER": 1
+  },
+  "models": [
+    {
+      "model": "google/gemini-4-hydrogen",
+      "tier": "frontier",
+      "calls": 1,
+      "tokens": {
+        "uncachedInput": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "output": 0
+      },
+      "cacheHitRate": null,
+      "actualCostUsd": 0,
+      "referenceCostUsd": 0
+    },
+    {
+      "model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
+      "tier": "economy",
+      "calls": 32,
+      "tokens": {
+        "uncachedInput": 44446,
+        "cacheRead": 350592,
+        "cacheWrite": 0,
+        "output": 3920
+      },
+      "cacheHitRate": 0.8874893048263711,
+      "actualCostUsd": 0,
+      "referenceCostUsd": 0.0074011400000000005
+    }
+  ],
+  "totals": {
+    "tokens": {
+      "uncachedInput": 44446,
+      "cacheRead": 350592,
+      "cacheWrite": 0,
+      "output": 3920
+    },
+    "cacheHitRate": 0.8874893048263711,
+    "actualCostUsd": 0,
+    "referenceCostUsd": 0.0074011400000000005
+  },
+  "pinnedAEstimate": {
+    "label": "estimate",
+    "model": "google/gemini-4-hydrogen",
+    "referenceCostUsd": 0.1223634,
+    "method": "The token counts this task actually used, repriced at A's list prices. Not a measurement: A would have written different answers, taken a different number of turns, and kept its cache where the router switched. The measured comparison is the A runs in RESULTS.md."
+  }
+}

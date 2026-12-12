@@ -10,7 +10,7 @@
 # cache by this call). With a write premium (Anthropic 1.25x) it is above `input`; with no premium
 # it equals `input`. It is never below `input`: a cold prefix is never cheaper than an uncached token.
 
-version: "2026-12-09"
+version: "2026-12-12"
 
 models:
   google/gemini-4-hydrogen:
@@ -30,16 +30,16 @@ models:
       cache_write: assume
       cache_ttl_seconds: assume
 
-  # Reference price = the DEAREST host OpenRouter lists for this model, so the reference cost is
+  # Served free by NVIDIA's own API (no list price there). Reference price = the DEAREST host OpenRouter lists for this model, so the reference cost is
   # never understated. The cache read price is Pi's catalog figure for the paid route.
-  openrouter/nvidia/nemotron-3.5-lightning:free:
+  nvidia/nvidia/nemotron-3.5-lightning-30b-a3b:
     billing: free_tier
     input: 0.07
     output: 0.20
     cache_read: 0.01
     cache_write: 0.07
     cache_ttl_seconds: 300
-    context_window: 1000000
+    context_window: 262144
     checked: "2026-12-09"
     source: https://openrouter.ai/nvidia/nemotron-3.5-lightning
     evidence:

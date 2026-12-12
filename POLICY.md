@@ -1,6 +1,6 @@
 # Copperline routing policy
 
-**Version:** 1.2.1 · **Prices:** 2026-12-09 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
+**Version:** 1.3.0 · **Prices:** 2026-12-12 · **File:** [`policy/policy.yaml`](policy/policy.yaml) (rules) + [`policy/prices.yaml`](policy/prices.yaml) (reference prices)
 
 This page says, in plain words, what the router is allowed to do. The router reads only the two files above. A test (`test/policy-doc.test.ts`) fails if this page and the files disagree on a rule name, a setting or the version.
 
@@ -20,7 +20,7 @@ Only these models are ever used. Cheapest tier first.
 
 | Tier | Model | Made by | Reference price, input / output per 1M tokens |
 |---|---|---|---|
-| economy | `openrouter/nvidia/nemotron-3.5-lightning:free` | NVIDIA | $0.07 / $0.20 |
+| economy | `nvidia/nvidia/nemotron-3.5-lightning-30b-a3b` | NVIDIA | $0.07 / $0.20 |
 | frontier | `google/gemini-4-hydrogen` | Google | $1.50 / $7.50 |
 
 Price gap: 21.4× on input, 37.5× on output (checked 2026-12-09; sources in `prices.yaml`). Both run on free tiers, so **actual spend is $0**; reference prices only say what the same tokens would cost at list price. Cache prices and cache lifetimes in `prices.yaml` are partly assumptions (labelled `assume` there; see KNOWN_GAPS G-009).
@@ -138,6 +138,7 @@ Edit `policy/policy.yaml`, bump `version`, and say why here. The router refuses 
 
 | Version | Date | Change |
 |---|---|---|
+| 1.3.0 | 2026-12-12 | Economy model is the same model (Nemotron 3.5 Lightning) served by NVIDIA's own free API instead of OpenRouter `:free`, whose 50 requests a day cannot cover the held-out runs. Reference prices unchanged; its context window on this route is 262,144 tokens, not 1M. No rule changed |
 | 1.2.1 | 2026-12-12 | No setting changed. Code fix F18: a retry after a failed first call went back to the resting model; it now follows FAILOVER (same tier or higher, or a clear error). START, COLD-CACHE and STEP-DOWN-CLEAN also never pick a resting model. The order in `policy.yaml` now names every rule. Version bumped so traces before and after the fix can be told apart |
 | 1.2.0 | 2026-12-12 | FAILOVER by error class: 413, 429 and auth errors rest the model after one error, each with its own rest time; 5xx and other errors as before (2 in a row, 60 s). Trace schema v5 records `errorClass` |
 | 1.1.1 | 2026-12-11 | Comments only: CEILING-TASK no longer claims the engineer gets a message; LATENCY-TARGET says what is measured. No setting changed |

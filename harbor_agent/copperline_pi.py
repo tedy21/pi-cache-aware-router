@@ -38,6 +38,7 @@ TRACE_SUBDIR = "copperline-traces"
 
 # Key names only. Which ones exist depends on .env; missing ones are simply not passed.
 KEY_NAMES = (
+    "NVIDIA_API_KEY",
     "OPENROUTER_API_KEY",
     "GEMINI_API_KEY",
     "GEMINI_API_KEY_P2",

@@ -42,7 +42,7 @@ function secretValues(): string[] {
 
 /** Shapes of the keys this project uses (Google AI Studio, OpenRouter, Anthropic, OpenAI). */
 const KEY_SHAPES =
-  /AIza[0-9A-Za-z_-]{30,}|sk-or-v1-[0-9a-f]{32,}|sk-ant-[0-9A-Za-z_-]{20,}|sk-proj-[0-9A-Za-z_-]{20,}/;
+  /AIza[0-9A-Za-z_-]{30,}|sk-or-v1-[0-9a-f]{32,}|sk-ant-[0-9A-Za-z_-]{20,}|sk-proj-[0-9A-Za-z_-]{20,}|nvapi-[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{30,}/;
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

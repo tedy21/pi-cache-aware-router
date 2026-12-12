@@ -8,10 +8,10 @@
 # security review. The numbers are starting values; tuning runs (plan T25) may change them before
 # the policy is frozen for the held-out runs (plan T26).
 
-version: "1.2.1"
+version: "1.3.0"
 
 # Which prices.yaml this policy was written against. The router refuses to start if they differ.
-prices_version: "2026-12-09"
+prices_version: "2026-12-12"
 
 # Which engine gives advice: "rules" (keyword and run-signal rules) or "logistic" (a small trained
 # model over session features). Neither calls an LLM. Swapping engines changes nothing below.
@@ -20,7 +20,7 @@ engine: rules
 # Allowed models, cheapest tier first. A model not listed here is never used.
 tiers:
   - name: economy
-    models: [openrouter/nvidia/nemotron-3.5-lightning:free]
+    models: [nvidia/nvidia/nemotron-3.5-lightning-30b-a3b]
   - name: frontier
     models: [google/gemini-4-hydrogen]
 

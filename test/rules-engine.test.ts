@@ -16,7 +16,7 @@ const POLICY = loadPolicy(join(import.meta.dirname, "..", "policy"));
 const ENGINE = new RulesEngine(engineTiers(POLICY));
 
 const HYDROGEN: ModelRef = { provider: "google", id: "gemini-4-hydrogen" };
-const LIGHTNING: ModelRef = { provider: "openrouter", id: "nvidia/nemotron-3.5-lightning:free" };
+const LIGHTNING: ModelRef = { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" };
 
 const CLEAN: TurnSummary = { testsFailed: false, editedRegions: [], clean: true };
 const FAILING: TurnSummary = { testsFailed: true, editedRegions: [], clean: false };

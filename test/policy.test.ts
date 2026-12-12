@@ -17,7 +17,7 @@ const POLICY_TEXT = readFileSync(join(POLICY_DIR, "policy.yaml"), "utf8");
 const PRICES_TEXT = readFileSync(join(POLICY_DIR, "prices.yaml"), "utf8");
 
 const HYDROGEN = { provider: "google", id: "gemini-4-hydrogen" };
-const LIGHTNING = { provider: "openrouter", id: "nvidia/nemotron-3.5-lightning:free" };
+const LIGHTNING = { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" };
 
 type Tree = Record<string, unknown>;
 
@@ -59,7 +59,7 @@ describe("the shipped policy (policy/policy.yaml + prices.yaml)", () => {
   const policy = loadPolicy(POLICY_DIR);
 
   it("loads, with tiers cheapest first", () => {
-    expect(policy.version).toBe("1.2.1");
+    expect(policy.version).toBe("1.3.0");
     expect(policy.engine).toBe("rules");
     expect(policy.tiers.map((tier) => [tier.name, tier.rank])).toEqual([
       ["economy", 0],
@@ -210,7 +210,7 @@ describe("meaning errors are rejected with a clear message", () => {
   it("rejects a model in two tiers", () => {
     const problems = problemsAfter((policy) => {
       tier(policy, 0)["models"] = [
-        "openrouter/nvidia/nemotron-3.5-lightning:free",
+        "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b",
         "google/gemini-4-hydrogen",
       ];
     });
@@ -240,7 +240,7 @@ describe("meaning errors are rejected with a clear message", () => {
       prices["version"] = "2026-12-24";
     });
     expect(problems).toEqual([
-      'prices_version: policy.yaml was written against prices "2026-12-09", but prices.yaml is "2026-12-24"',
+      'prices_version: policy.yaml was written against prices "2026-12-12", but prices.yaml is "2026-12-24"',
     ]);
   });
 

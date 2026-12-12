@@ -18,7 +18,7 @@ import time
 REPO = pathlib.Path(__file__).resolve().parent.parent
 TRACES = REPO / ".sandbox" / ".router" / "traces"
 OFF_MODEL = "google/gemini-4-hydrogen"
-START_MODEL = "openrouter/nvidia/nemotron-3.5-lightning:free"
+START_MODEL = "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b"
 TIMEOUT_S = 120
 
 

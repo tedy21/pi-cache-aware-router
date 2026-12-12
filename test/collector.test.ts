@@ -5,7 +5,7 @@ import { loadPolicy } from "../src/policy/load";
 import { isTestCommand, pathsIn, SignalCollector } from "../src/signals/collector";
 
 const POLICY = loadPolicy(join(import.meta.dirname, "..", "policy"));
-const LIGHTNING = { provider: "openrouter", id: "nvidia/nemotron-3.5-lightning:free" };
+const LIGHTNING = { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" };
 
 let callId = 0;
 /** Run one tool call through the collector. */

@@ -27,7 +27,7 @@ const POLICY_TEXT = readFileSync(join(DIR, "policy.yaml"), "utf8");
 const PRICES_TEXT = readFileSync(join(DIR, "prices.yaml"), "utf8");
 
 const HYDROGEN: ModelRef = { provider: "google", id: "gemini-4-hydrogen" };
-const LIGHTNING: ModelRef = { provider: "openrouter", id: "nvidia/nemotron-3.5-lightning:free" };
+const LIGHTNING: ModelRef = { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" };
 /** A second economy model, so FAILOVER can stay in the same tier. Test-only. */
 const SPARE: ModelRef = { provider: "openrouter", id: "test/spare-economy" };
 

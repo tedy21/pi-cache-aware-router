@@ -132,10 +132,10 @@ describe("step-up to a dearer model", () => {
   });
 });
 
-describe("our real pair (policy/prices.yaml 2026-12-09)", () => {
+describe("our real pair (policy/prices.yaml 2026-12-12)", () => {
   const policy = loadPolicy(join(import.meta.dirname, "..", "policy"));
   const a = priceOf(policy, { provider: "google", id: "gemini-4-hydrogen" });
-  const b = priceOf(policy, { provider: "openrouter", id: "nvidia/nemotron-3.5-lightning:free" });
+  const b = priceOf(policy, { provider: "nvidia", id: "nvidia/nemotron-3.5-lightning-30b-a3b" });
 
   it("step-down A -> B pays at once: B's cold prefix ($0.07/M) is below A's warm read ($0.075/M)", () => {
     const estimate = estimateSwitch(a, b, PREFIX_60K, warmOn(a));

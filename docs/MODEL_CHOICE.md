@@ -1,7 +1,9 @@
 # Model choice: A and B (plan.md T01)
 
-Status: **recommendation, not yet confirmed by our own runs.** The run evidence (section 3) is empty until keys exist and T05 runs.
+Status: **used for the held-out runs** (with B moved to NVIDIA's API, see the update below). Section 3 has the evidence from our own runs.
 Evidence labels: **[doc]** published page · **[run]** our own observation · **[tutor]** the program's free-keys note (8 Dec 2026), not ours · **[assume]** unverified.
+
+> **Update 2026-12-12 (policy 1.3.0):** B is now served by NVIDIA's own free API (Pi provider `nvidia`, model `nvidia/nemotron-3.5-lightning-30b-a3b`, `NVIDIA_API_KEY`), because OpenRouter's 50 requests a day cannot cover the held-out runs. NVIDIA's limit is reported as about 40 requests a minute by forum users; we found no official figure. The reference price stays OpenRouter's dearest listed host, since NVIDIA publishes no list price for this route. The text below is the original recommendation.
 
 ## 1. Recommendation
 
@@ -42,17 +44,17 @@ Lightning picked the right tool but computed the wrong total in the tutors' test
 | Gemini direct | `generateContent` returned 503s before it worked | [tutor] | The 503 path in the router is tested, not hypothetical. |
 | Gemini 3.8 Flash | Price doubles on 2027-01-01 | [doc] | Not in our pair; noted in case it is added to the higher tier. |
 
-## 3. Evidence from our own runs (fill in at T05; nothing here is claimed yet)
+## 3. Evidence from our own runs (filled in 2026-12-12, policy 1.3.0)
 
-| Check | A: Hydrogen | B: Lightning `:free` |
+| Check | A: Hydrogen (Google free tier) | B: Lightning (NVIDIA API) |
 |---|---|---|
-| Date run | | |
-| Full first Pi request accepted (input tokens reported) | | |
-| One tool call completed end to end | | |
-| Usage reported: input / cacheRead / output | | |
-| Errors seen (413 / 429 / 503) and how often | | |
-| Limits read on the dashboard (RPM, RPD, TPM) | | |
-| Run file | `docs/experiments/…` | `docs/experiments/…` |
+| Full first Pi request accepted | yes: 1,988 input tokens | yes: 2,185 input tokens |
+| Tool calls completed end to end | yes, until the quota ran out | yes |
+| Usage reported: input / cacheRead / output | yes, all three | yes, all three; cacheRead in blocks of 2,112 (F22) |
+| Errors seen | 429 (20 requests a day, F21) and 503 "high demand" | "Internal server error" once in 244 tuning calls; in the held-out runs also 429 "Too Many Requests", which ended two B runs (F26) |
+| Run files | `runs/tune/A/`, `runs/heldout/A/` | `runs/tune/B/`, `runs/heldout/B/` |
+
+**What this says about the choice.** B's route carried whole tasks for a few hours, then began to refuse calls. A's free tier cannot: one task needs more than a day's quota. The pair meets the assignment's price rule, but A on this tier is not a usable baseline (KNOWN_GAPS G-022).
 
 If either route rejects the full first request, it is replaced, whatever its price (fallback order for B: Nemotron 3 Ultra with a dearer A; for A: Gemini 4 Neon if it is on the free tier).
 

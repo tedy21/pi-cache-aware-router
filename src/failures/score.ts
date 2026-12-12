@@ -41,7 +41,7 @@ export interface ScoredRecord {
  * Such a record is not a provider observation.
  */
 const LOCAL_ERROR =
-  /which has no credentials|no api key found|getaddrinfo|eai_again|enotfound|econnrefused/i;
+  /which has no credentials|no api key found|getaddrinfo|eai_again|enotfound|econnrefused|connect timeout/i;
 
 /** The call got an answer from a provider: completed, reported tokens, or a provider error. */
 export function reachedProvider(r: ScoredRecord): boolean {

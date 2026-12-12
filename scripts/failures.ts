@@ -36,8 +36,11 @@ const fail = (s: string): never => {
   process.exit(1);
 };
 
+/** Copies of the held-out Best records (scripts/heldout-traces.ts); the originals are in runs/. */
+const PUBLISHED = join(repo, "traces", "heldout");
+
 function traceFiles(dir: string): string[] {
-  if (!existsSync(dir)) return [];
+  if (!existsSync(dir) || dir === PUBLISHED) return [];
   return readdirSync(dir)
     .sort()
     .flatMap((name) => {
@@ -151,7 +154,9 @@ if (pending.length > 0) {
 }
 
 const predictionFor = (ref: string) =>
-  scores.filter((s) => s.matches.some((m) => m.ref === ref)).map((s) => s.id);
+  scores
+    .filter((s) => s.matches.some((m) => m.ref === ref))
+    .map((s) => (s.outcome === 1 ? s.id : `${s.id}: part (a) only, not counted`));
 
 const scoped = records.filter(inScope);
 const lines: string[] = [];

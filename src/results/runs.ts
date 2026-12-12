@@ -83,6 +83,83 @@ export interface ResultsInput {
   readonly attemptNotes: readonly string[];
 }
 
+const count = (n: number, one: string) => `${String(n)} ${one}${n === 1 ? "" : "s"}`;
+
+/**
+ * What the tables do not say by themselves, computed from the same cells: which runs a provider
+ * error cut short, and where Best did worse than A (FINAL rubric, Results integrity).
+ */
+export function readingNotes(input: ResultsInput): string[] {
+  const lines: string[] = [];
+  for (const c of input.configs) {
+    const mine = input.cells.filter((x) => x.config === c.config);
+    const cut = mine.filter((x) => x.endedByError !== null);
+    const completed = mine.reduce((s, x) => s + x.completedCalls, 0);
+    const idle = mine.filter((x) => x.completedCalls === 0);
+    const crashed = mine.filter((x) => x.exception !== null);
+    let text = `- **${c.config}:** ${count(completed, "completed LLM call")} over ${count(mine.length, "task")}.`;
+    if (cut.length > 0) {
+      text += ` ${count(cut.length, "run")} ended on a provider error (${cut.map((x) => `${x.task}: ${String(x.endedByError)}`).join("; ")}).`;
+    }
+    if (idle.length > 0) {
+      text += ` In ${count(idle.length, "run")} no call completed, so the model did no work there: a failed task in such a run measures access to the provider, not the model.`;
+    }
+    if (crashed.length > 0) {
+      text += ` ${count(crashed.length, "run")} raised an exception (${crashed.map((x) => `${x.task}: ${String(x.exception)}`).join("; ")}).`;
+    }
+    lines.push(text);
+  }
+  const a = input.configs.find((c) => c.config === "A");
+  const best = input.configs.find((c) => c.config === "Best");
+  if (a === undefined || best === undefined) return lines;
+  lines.push("");
+  lines.push("### Where Best did worse than A");
+  lines.push("");
+  const worse: string[] = [];
+  const compare = (
+    label: string,
+    b: number | null,
+    x: number | null,
+    show: (v: number) => string,
+    higherIsBetter = false,
+  ) => {
+    if (b === null || x === null) return;
+    if (higherIsBetter ? b < x : b > x) worse.push(`- ${label}: Best ${show(b)}, A ${show(x)}.`);
+  };
+  compare("Tasks passed", best.passed, a.passed, String, true);
+  compare("Reference cost, all tasks", best.reference.total, a.reference.total, usd);
+  compare(
+    "Reference cost per passed task",
+    best.referencePerPass?.total ?? null,
+    a.referencePerPass?.total ?? null,
+    usd,
+  );
+  compare("Cache hit rate", best.cacheHitRate, a.cacheHitRate, pct, true);
+  compare("Median latency per LLM call", best.medianLatencySec, a.medianLatencySec, sec);
+  compare("Median wall-clock per task", best.medianWallClockSec, a.medianWallClockSec, sec);
+  compare("Model switches", best.switches, a.switches, String);
+  lines.push(...(worse.length > 0 ? worse : ["- On none of the figures above."]));
+  const completedBy = (config: Config) =>
+    input.cells.filter((c) => c.config === config).reduce((s, c) => s + c.completedCalls, 0);
+  const aCut = input.cells.filter((c) => c.config === "A" && c.endedByError !== null).length;
+  if (aCut > 0) {
+    lines.push("");
+    lines.push(
+      `**These comparisons do not show which is better.** ${String(aCut)} of A's ${String(a.tasks)} runs ended on a provider error, after ${count(completedBy("A"), "completed call")} in all, against ${String(completedBy("Best"))} for Best. A's low cost and short wall-clock come from stopping early, and its pass count says nothing about what its model can do.`,
+    );
+  }
+  for (const won of input.cells.filter((c) => c.config === "Best" && c.passed)) {
+    for (const other of input.cells) {
+      if (other.task !== won.task || other.passed || other.endedByError === null) continue;
+      lines.push("");
+      lines.push(
+        `**Best's pass on ${won.task} is not a win over ${other.config}:** ${other.config}'s run there ended on a provider error (${other.endedByError}) after ${count(other.completedCalls, "completed call")}. Best used ${won.models.map((m) => `\`${m}\``).join(", ")} and made ${count(won.switches, "switch").replace(/switchs$/, "switches")} on that task.`,
+      );
+    }
+  }
+  return lines;
+}
+
 /** Deterministic: same run files → same bytes (no clock, no machine paths). */
 export function renderResults(input: ResultsInput): string {
   const lines: string[] = [];
@@ -113,6 +190,10 @@ export function renderResults(input: ResultsInput): string {
   for (const c of input.configs) {
     lines.push(`| ${c.config} | ${split(c.paid)} | ${split(c.reference)} |`);
   }
+  lines.push("");
+  lines.push("## How to read these figures");
+  lines.push("");
+  lines.push(...readingNotes(input));
   lines.push("");
   lines.push("## Per task");
   lines.push("");
@@ -149,7 +230,7 @@ export function renderResults(input: ResultsInput): string {
   );
   lines.push("- **Wall-clock per task:** Harbor `agent_execution` finish − start.");
   lines.push(
-    "- **Switches:** changes of physical model between consecutive responses that reached a provider. For Best, the decision traces in `copperline-traces/` give the rule behind each one.",
+    "- **Switches:** changes of physical model between consecutive responses, including a switch whose call the new provider refused. For Best this is the number of decision records with `switched: true`; they give the rule behind each one. The Models column lists only models that returned usage.",
   );
   lines.push(
     "- **Attempts:** a cell's result is its first attempt in which Pi reached the conversation (wrote its session file); earlier attempts where it did not (setup failure, missing key) are skipped and listed, later attempts are ignored (no re-running until a task passes).",

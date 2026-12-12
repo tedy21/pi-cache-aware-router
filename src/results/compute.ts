@@ -13,6 +13,8 @@
  * Prices: policy/prices.yaml. "Paid" = $0 for billing free_tier, else the list price; "reference" =
  * list price for every call.
  */
+import { classifyError } from "../policy/errors";
+import type { ErrorClass } from "../policy/errors";
 import type { ModelPrice } from "../policy/load";
 
 export const CONFIGS = ["A", "B", "Best"] as const;
@@ -34,6 +36,8 @@ export interface PiCall {
   readonly cacheWrite: number;
   readonly output: number;
   readonly latencyMs: number | null;
+  /** Error class of a failed response (read from Pi's error text); null when it did not fail. */
+  readonly errorClass: ErrorClass | null;
 }
 
 export class RunFileError extends Error {
@@ -72,6 +76,7 @@ export function parsePiSession(text: string, where: string): PiCall[] {
         cacheWrite: num(usage["cacheWrite"]),
         output: num(usage["output"]),
         latencyMs: null,
+        errorClass: null,
       });
       continue;
     }
@@ -93,6 +98,7 @@ export function parsePiSession(text: string, where: string): PiCall[] {
         cacheWrite: num(usage["cacheWrite"]),
         output: num(usage["output"]),
         latencyMs: null,
+        errorClass: null,
       });
       continue;
     }
@@ -113,6 +119,10 @@ export function parsePiSession(text: string, where: string): PiCall[] {
       cacheWrite: num(usage["cacheWrite"]),
       output: num(usage["output"]),
       latencyMs: started !== null && Number.isFinite(ended) ? ended - started : null,
+      errorClass:
+        m["stopReason"] === "error"
+          ? classifyError(typeof m["errorMessage"] === "string" ? m["errorMessage"] : null)
+          : null,
     };
     calls.push(call);
     if (reachedProvider(call)) {
@@ -200,6 +210,10 @@ export interface CellSummary {
   /** Usage entries (sub-task calls recorded with pi.appendUsage); tokens and cost are included. */
   readonly subtaskCalls: number;
   readonly errorCalls: number;
+  /** Main-conversation responses that did not fail. 0 = the model never did any work on the task. */
+  readonly completedCalls: number;
+  /** Class of the error that ended the run (its last response failed); null otherwise. */
+  readonly endedByError: ErrorClass | null;
   readonly tokens: {
     readonly uncachedInput: number;
     readonly cacheRead: number;
@@ -210,7 +224,11 @@ export interface CellSummary {
   readonly reference: CostSplit;
   readonly latenciesMs: readonly number[];
   readonly wallClockSec: number | null;
-  /** Physical model changes between consecutive responses that reported usage. */
+  /**
+   * Physical model changes between consecutive responses, a refused one included (the switch was
+   * made and the new provider answered with an error). Pi's own routing errors name the virtual
+   * model and are skipped. Same count as `switched` in the decision records.
+   */
   readonly switches: number;
   readonly models: readonly string[];
 }
@@ -236,17 +254,17 @@ export function summarizeCell(
   let lastModel: string | null = null;
   for (const call of calls) {
     const key = `${call.provider}/${call.model}`;
+    // Sub-task and summary usage is not a model change of the main conversation.
+    if (call.source === "message" && call.provider !== "copperline") {
+      if (lastModel !== null && lastModel !== key) switches += 1;
+      lastModel = key;
+    }
     if (!reachedProvider(call)) continue;
     const price = priceOf(call.provider, call.model);
     if (price === undefined) {
       throw new RunFileError(`${config}/${task}: no price row for ${key} (policy/prices.yaml)`);
     }
     models.add(key);
-    // Sub-task and summary usage is not a model change of the main conversation.
-    if (call.source === "message") {
-      if (lastModel !== null && lastModel !== key) switches += 1;
-      lastModel = key;
-    }
     tokens.uncachedInput += call.uncachedInput;
     tokens.cacheRead += call.cacheRead;
     tokens.cacheWrite += call.cacheWrite;
@@ -267,6 +285,10 @@ export function summarizeCell(
     calls: calls.filter((c) => c.source === "message").length,
     subtaskCalls: calls.filter((c) => c.source === "usage").length,
     errorCalls: calls.filter((c) => c.stopReason === "error").length,
+    completedCalls: calls.filter(
+      (c) => c.source === "message" && c.stopReason !== "error" && c.stopReason !== "aborted",
+    ).length,
+    endedByError: calls.filter((c) => c.source === "message").at(-1)?.errorClass ?? null,
     tokens,
     paid,
     reference,

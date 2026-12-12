@@ -15,7 +15,13 @@ import {
   summarizeCell,
   summarizeConfig,
 } from "../src/results/compute";
-import { chooseAttempt, heldoutIds, parseJobName, renderResults } from "../src/results/runs";
+import {
+  chooseAttempt,
+  heldoutIds,
+  parseJobName,
+  readingNotes,
+  renderResults,
+} from "../src/results/runs";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -185,6 +191,17 @@ describe("one cell", () => {
     expect(cell.errorCalls).toBe(1);
   });
 
+  it("a switch whose call was refused still counts; Pi's own routing error does not", () => {
+    const refused = [
+      line("openrouter", "lightning", 0, 1, { input: 10 }),
+      line("google", "hydrogen", 2, 3, {}, "error"),
+      line("copperline", "auto", 4, 5, {}, "error"),
+    ].join("\n");
+    const c = summarizeCell("Best", "t", PASS, parsePiSession(refused, "s"), priceOf);
+    expect(c.switches).toBe(1);
+    expect(c.models).toEqual(["openrouter/lightning"]);
+  });
+
   it("reference cost split by hand; free-tier calls are paid $0", () => {
     // lightning: uncached (30000+1000)*0.1 = 3100, cached 30000*0.01 = 300, output 700*0.4 = 280
     // hydrogen:  uncached 31000*1.5 = 46500, output 800*7.5 = 6000   (all ÷ 1e6)
@@ -288,6 +305,58 @@ describe("run folders", () => {
     };
     expect(renderResults(input)).toBe(renderResults(input));
     expect(renderResults(input)).toContain("| Best | `copperline/auto` | 1/1 |");
+  });
+});
+
+describe("how to read the figures", () => {
+  const quota = JSON.stringify({
+    type: "message",
+    timestamp: new Date(1).toISOString(),
+    message: {
+      role: "assistant",
+      provider: "google",
+      model: "hydrogen",
+      stopReason: "error",
+      errorMessage: "429 You exceeded your current quota",
+      timestamp: 0,
+      usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    },
+  });
+  const aCell = summarizeCell(
+    "A",
+    "t1",
+    { ...PASS, reward: 0 },
+    parsePiSession(quota, "q"),
+    priceOf,
+  );
+
+  it("a run whose last response failed is marked with its error class", () => {
+    expect(aCell).toMatchObject({ completedCalls: 0, endedByError: "rate_limited" });
+    const clean = parsePiSession(line("google", "hydrogen", 0, 1, { input: 5 }, "stop"), "s");
+    expect(summarizeCell("A", "t", PASS, clean, priceOf)).toMatchObject({
+      completedCalls: 1,
+      endedByError: null,
+    });
+  });
+
+  it("says that A was cut short, and lists only the figures where Best is worse", () => {
+    const text = readingNotes({
+      heldout: ["t1"],
+      policyVersions: ["1.3.0"],
+      pricesVersion: "x",
+      configModels: { A: "a", B: "b", Best: "c" },
+      configs: [summarizeConfig("A", [aCell]), summarizeConfig("Best", [passed()])],
+      cells: [
+        { ...aCell, runDir: "a" },
+        { ...passed(), runDir: "b" },
+      ],
+      attemptNotes: [],
+    }).join("\n");
+    expect(text).toContain("t1: rate_limited");
+    expect(text).toContain("no call completed");
+    expect(text).toContain("Reference cost, all tasks: Best $0.0562, A $0.0000");
+    expect(text).not.toContain("Tasks passed: Best");
+    expect(text).toContain("do not show which is better");
   });
 });
 

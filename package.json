@@ -30,7 +30,10 @@
     "audit:traces": "jiti scripts/audit-traces.ts",
     "collect": "jiti scripts/collect-run.ts",
     "results": "jiti scripts/results.ts",
-    "failures": "jiti scripts/failures.ts"
+    "failures": "jiti scripts/failures.ts",
+    "traces:heldout": "jiti scripts/heldout-traces.ts",
+    "explain": "jiti scripts/explain-decision.ts",
+    "cache:blocks": "jiti scripts/cache-blocks.ts"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.8.0",

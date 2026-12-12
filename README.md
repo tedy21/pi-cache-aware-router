@@ -2,7 +2,7 @@
 
 A Pi extension that chooses, call by call and sub-task by sub-task, which model and reasoning effort handle the next piece of work. It prices every switch against the warm prompt cache, keeps the routing **policy** separate from the **engines** that suggest a model, explains each decision to the engineer, and can be switched off with one command.
 
-> **Status (2026-12-12).** The plugin is built and tested: two engines, the policy, the cost estimator, `/route` and receipts, sub-task routing, the Harbor agent, and the scripts that turn runs into RESULTS.md and FAILURES.md. **No call has reached a model provider yet:** we had no provider keys, so there are no A/B/Best results. Every trace in this repository so far ends in a "no credentials" error or comes from a deliberate network-off test (`traces/induced.json`). What is not built or not yet seen is in [KNOWN_GAPS.md](KNOWN_GAPS.md). Design: [DESIGN.md](DESIGN.md). Rules: [POLICY.md](POLICY.md).
+> **Status (2026-12-12).** The router is built and has run on the five held-out tasks: Best passed 1 of 5, A 0 of 5, B 0 of 5. **This does not show that routing helps.** Provider limits cut short all five A runs and two B runs, and a failover by the router ended one Best run. Start with the [memo](MEMO.md), then [RESULTS.md](RESULTS.md), [CLAIMS.md](CLAIMS.md) and [KNOWN_GAPS.md](KNOWN_GAPS.md). How it works: [DESIGN.md](DESIGN.md). Its rules: [POLICY.md](POLICY.md).
 
 ## Pinned platform
 
@@ -35,7 +35,7 @@ scripts/harbor-run.sh <A|B|Best> <tune|heldout> [task-id ...]
 | Config | What runs | Model |
 |---|---|---|
 | A | Pi pinned to the strongest model in the pool, default effort | `policy.yaml` `off_model` (`google/gemini-4-hydrogen`) |
-| B | Pi pinned to the cheapest model in the pool | first economy model (`openrouter/nvidia/nemotron-3.5-lightning:free`) |
+| B | Pi pinned to the cheapest model in the pool | first economy model (`nvidia/nvidia/nemotron-3.5-lightning-30b-a3b`) |
 | Best | Pi with the router, engine named in `policy.yaml` (`rules`) | `copperline/auto` |
 
 - **Same setup for all three:** the same agent, Pi install and trace format. A and B load the router but do not select it, and its sub-task tool is removed there, so they offer exactly Pi's own tools.
@@ -48,7 +48,8 @@ Then regenerate the reports from the committed files:
 ```bash
 npm run results     # RESULTS.md; fails if any held-out id lacks a run for A, B or Best
 npm run failures    # FAILURES.md + Brier score vs PREDICTIONS.md as committed at tag `interim`
-# add `-- --check` to either to verify the committed file matches the runs
+npm run traces:heldout   # traces/heldout/Best/: the Best decision records joined with each task's outcome
+# add `-- --check` to any of these to verify the committed file matches the runs
 ```
 
 ## How the router works (short)
@@ -83,12 +84,14 @@ Floors still apply when routing is off or pinned. A receipt shows the model mix,
 
 ```bash
 npm ci
-npm run check                     # prettier + eslint + tsc + vitest (317 tests)
+npm run check                     # prettier + eslint + tsc + vitest (324 tests)
 npm run docker:build              # pi-router-dev:1.8.0 (node 22.23.1 + Pi 1.8.0)
 scripts/pi-docker.sh -e /opt/router/src/index.ts --model copperline/auto -p "your prompt"
 # traces: .sandbox/.router/traces/<session-id>.jsonl (ROUTER_TRACE_DIR overrides; ROUTER_POLICY_DIR for another policy folder)
 python3 scripts/route-integration.py   # container test of /route and the receipt (no keys needed)
 npm run audit:traces -- <trace dirs>   # integrity checks on traces
+npm run explain -- <trace.jsonl> <seq>  # one decision in plain words: which model, why, what staying would have cost
+npm run cache:blocks                   # NVIDIA cache block size, measured over every committed run (F22)
 npm run train:logistic                 # train E-B weights from tuning traces (refuses on too little data)
 ```
 
@@ -103,11 +106,15 @@ npm run train:logistic                 # train E-B weights from tuning traces (r
 | `harbor_agent/` | The Harbor agent (Python) |
 | `scripts/` | Run, collect, results, failures, audit, training, container helpers |
 | `test/` | Unit and integration tests (`npm test`) |
-| `runs/`, `traces/` | Committed run files and container traces (evidence for every reported number) |
-| `docs/experiments/` | What we observed in our own runs, with findings F1–F20 |
+| `runs/` | Run files: `runs/heldout/` (the only source of RESULTS.md), `runs/tune/`, `runs/harbor-smoke/` |
+| `traces/` | `traces/heldout/Best/`: decision records of the held-out Best runs with the task outcome; `traces/demo/`: provider-backed demonstrations of a sub-task and of attempted compactions (not results); `traces/container/`: earlier container checks; `traces/induced.json`: faults we caused on purpose |
+| `docs/experiments/` | What we observed in our own runs, with findings F1–F27 |
 | `DESIGN.md`, `POLICY.md`, `KNOWN_GAPS.md` | Design, policy for non-engineers, gaps |
 | `PREDICTIONS.md`, `HELDOUT.md` | Interim predictions (scored as committed at tag `interim`); the held-out task list as received |
+| `RESULTS.md` | Generated: A, B and Best on the held-out tasks |
 | `FAILURES.md` | Generated: every failure in the traces, the predictions scored |
+| `CLAIMS.md`, `MEMO.md` | Each claim with its confidence and evidence; the memo to Copperline's VP of Engineering |
+| `FINAL_*_AUDIT.md`, `FINAL_VERIFICATION.md` | Dated self-audits from 2026-12-11, before any provider run; kept as records, superseded by the files above |
 | `interim/` | Interim submission: Sim Hours world and scenarios |
 | `plan.md` | Living plan, decisions and log |
 

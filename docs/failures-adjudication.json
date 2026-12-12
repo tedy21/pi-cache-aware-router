@@ -1,0 +1,7 @@
+[
+  {
+    "prediction": "routing-doesnt-pay",
+    "partB": false,
+    "evidence": "no cache-related key was ever renamed: `git log -p -- policy src/policy/schema.ts src/config.ts` shows `cache_read`, `cache_write` and `cache_ttl_seconds` added once and only the value of `cache_write` changed; the loader rejects unknown and missing keys. These are ordinary cache misses on NVIDIA's side (and two failed calls with no usage), which the Test says do not count"
+  }
+]
